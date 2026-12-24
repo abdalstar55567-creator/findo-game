@@ -7,6 +7,5 @@ kotlin {
 }
 
 dependencies {
-    // libGDX runtime engine (downloaded automatically by Gradle on first build)
     implementation "com.badlogicgames.gdx:gdx:1.13.1"
 }

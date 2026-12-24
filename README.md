@@ -1,24 +1,25 @@
-# Find It! – Phase 1
+# Find It! – Phase 2
 
-Independent Android hidden-object game project.
+Independent Android hidden-object game.
 
-## Included in this phase
-- Kotlin application code.
-- libGDX 1.13.1 engine and Android backend declared as Gradle dependencies.
-- Android launcher and manifest.
-- Empty first game screen in landscape orientation.
-- GitHub Actions workflow to build a debug APK.
+## Phase 2 additions
+- Main menu with Arabic and English translations.
+- Menu language follows the Android device language automatically.
+- Play button launches the libGDX runtime in landscape mode.
+- Settings dialog explains the system-language behavior.
+- App version updated to 0.2.0.
 
-## Important
-The libGDX engine binaries are **not vendored inside this ZIP**. Gradle downloads the official engine libraries from Maven Central on the first build, so an internet connection is required for the first dependency resolution. After dependencies are cached, offline builds may be possible.
+## Technology
+- Kotlin
+- libGDX 1.13.1
+- Android Gradle Plugin 8.7.3
+- Kotlin 2.0.21
+- JDK 17
+- compileSdk 35
 
 ## Build
-This starter uses JDK 17, Android Gradle Plugin 8.7.3, Kotlin 2.0.21 and compileSdk 35.
-The Android SDK must be available to build locally. In GitHub Actions, the workflow installs/configures it.
+Run `gradle :android:assembleDebug` in an environment with Android SDK installed.
+The first build downloads libGDX and Gradle dependencies from Maven repositories.
 
-The Gradle wrapper is not included in this starter archive. In Codespaces, use the installed `gradle` command to generate it:
-`gradle wrapper --gradle-version 8.9`
-Then commit `gradlew`, `gradlew.bat`, and `gradle/wrapper/`.
-
-## Next milestone
-Confirm that the blank landscape screen launches on an Android device. Then add the Arabic/English start menu and the first hidden-object level.
+## Next phase
+Create the level-selection screen and the first hidden-object level.

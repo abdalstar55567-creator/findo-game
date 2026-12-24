@@ -1,0 +1,9 @@
+<resources>
+    <string name="app_name">ابحث واكتشف</string>
+    <string name="app_title">ابحث واكتشف</string>
+    <string name="app_subtitle">Find It! - Hidden Objects</string>
+    <string name="menu_tagline">دقّق النظر واكتشف كل الأشياء المخفية</string>
+    <string name="play">ابدأ اللعب</string>
+    <string name="settings">الإعدادات</string>
+    <string name="language_follows_system">لغة اللعبة تتبع لغة جهاز Android. غيّر لغة الجهاز للتبديل بين العربية والإنجليزية.</string>
+</resources>
