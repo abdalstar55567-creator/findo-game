@@ -6,4 +6,22 @@
     <string name="play">Play</string>
     <string name="settings">Settings</string>
     <string name="language_follows_system">The game language follows your Android device language. Change your device language to switch between Arabic and English.</string>
+    <string name="choose_level">Choose a level</string>
+    <string name="level_progress">Unlocked: %1$d of %2$d</string>
+    <string name="level_number">LEVEL %1$d</string>
+    <string name="level_locked">Level locked</string>
+    <string name="complete_previous_level">Complete the previous level to unlock this one.</string>
+    <string name="difficulty_easy">Easy</string>
+    <string name="difficulty_medium">Medium</string>
+    <string name="difficulty_hard">Hard</string>
+    <string name="level_1">Amusement Park</string>
+    <string name="level_2">Pirate Ship</string>
+    <string name="level_3">School of Magic</string>
+    <string name="level_4">Old Market</string>
+    <string name="level_5">Water City</string>
+    <string name="level_6">Dinosaur Park</string>
+    <string name="level_7">Space Station</string>
+    <string name="level_8">Toy Factory</string>
+    <string name="level_9">Zoo</string>
+    <string name="level_10">Mysterious House</string>
 </resources>

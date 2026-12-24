@@ -6,4 +6,22 @@
     <string name="play">ابدأ اللعب</string>
     <string name="settings">الإعدادات</string>
     <string name="language_follows_system">لغة اللعبة تتبع لغة جهاز Android. غيّر لغة الجهاز للتبديل بين العربية والإنجليزية.</string>
+    <string name="choose_level">اختر المرحلة</string>
+    <string name="level_progress">المراحل المفتوحة: %1$d من %2$d</string>
+    <string name="level_number">المرحلة %1$d</string>
+    <string name="level_locked">المرحلة مغلقة</string>
+    <string name="complete_previous_level">أكمل المرحلة السابقة لفتح هذه المرحلة.</string>
+    <string name="difficulty_easy">سهل</string>
+    <string name="difficulty_medium">متوسط</string>
+    <string name="difficulty_hard">صعب</string>
+    <string name="level_1">مدينة الملاهي</string>
+    <string name="level_2">سفينة القراصنة</string>
+    <string name="level_3">مدرسة السحر</string>
+    <string name="level_4">السوق القديم</string>
+    <string name="level_5">مدينة المياه</string>
+    <string name="level_6">حديقة الديناصورات</string>
+    <string name="level_7">محطة الفضاء</string>
+    <string name="level_8">مصنع الألعاب</string>
+    <string name="level_9">حديقة الحيوان</string>
+    <string name="level_10">المنزل الغامض</string>
 </resources>
