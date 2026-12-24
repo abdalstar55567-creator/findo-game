@@ -89,6 +89,7 @@ class FindItGame : ApplicationAdapter() {
           ): Boolean {
                 return true
           }
+          
           )
            override fun pinchStop() = Unit
         })
