@@ -80,7 +80,7 @@ class FindItGame : ApplicationAdapter() {
                 clampCamera()
                 return true
             }
-            override fun pinch(i1: Vector2, i2: Vector2, p1: Vector2, p2: Vector2) = Unit
+            override fun pinch(i1: Vector2, i2: Vector2, p1: Vector2, p2: Vector2): Boolean = true
             override fun pinchStop() = Unit
         })
         Gdx.input.inputProcessor = InputMultiplexer(gestures)
