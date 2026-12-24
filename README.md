@@ -306,3 +306,14 @@ gradle :android:assembleDebug
 5. إضافة المؤثرات الصوتية ثم إجراء اختبار شامل للأداء واللغتين.
 
 > يصف هذا الملف الميزات المنفذة فعلياً منفصلة عن الميزات المخطط لها. ويجب تحديث هذا القسم في كل إصدار لاحق.
+
+## Phase 5 hotfix — Android asset packaging
+
+- The Amusement Park scene image is packaged at `android/src/main/assets/amusement_park.png`, the standard Android application assets directory.
+- `FindItGame` loads it using `Gdx.files.internal("amusement_park.png")`.
+- This corrects the runtime asset lookup path; a successful Gradle build alone does not verify runtime behavior. Install the new APK and open Level 1 to confirm.
+
+### Next steps
+- Verify Level 1 launches and renders on a physical Android device.
+- Verify all ten targets, scoring, mistakes, zoom and pan.
+- Persist level completion and score, then implement the remaining scenes.
