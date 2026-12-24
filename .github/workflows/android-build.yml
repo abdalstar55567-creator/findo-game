@@ -1,4 +1,4 @@
-name: Find It Android Build
+name: Findo Android Build
 
 on:
   push:
@@ -26,7 +26,7 @@ jobs:
         run: gradle :android:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: FindIt-debug-apk
+          name: Findo-debug-apk
           path: android/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

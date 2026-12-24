@@ -1,8 +1,8 @@
 <resources>
-    <string name="app_name">Find It!</string>
-    <string name="app_title">Find It!</string>
+    <string name="app_name">Findo</string>
+    <string name="app_title">Findo</string>
     <string name="app_subtitle">Hidden Objects</string>
-    <string name="menu_tagline">Look closely. Discover everything.</string>
+    <string name="menu_tagline">Search. Discover. Enjoy.</string>
     <string name="play">Play</string>
     <string name="settings">Settings</string>
     <string name="language_follows_system">The game language follows your Android device language. Change your device language to switch between Arabic and English.</string>
