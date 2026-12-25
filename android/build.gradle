@@ -17,13 +17,19 @@ android {
         applicationId 'com.abdalstar.findit'
         minSdk 23
         targetSdk 35
-        versionCode 9
-        versionName '0.7.2'
+        versionCode 10
+        versionName '0.7.3'
     }
 
     sourceSets {
         main {
             jniLibs.srcDirs = ['src/main/jniLibs']
+        }
+    }
+
+    defaultConfig {
+        ndk {
+            abiFilters 'armeabi-v7a', 'arm64-v8a'
         }
     }
 
@@ -44,17 +50,13 @@ dependencies {
     // Native binaries for common Android CPU architectures.
     natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a"
     natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a"
-    natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86"
-    natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64"
 }
 
 tasks.register('copyAndroidNatives') {
     doLast {
         def abiByClassifier = [
             'natives-armeabi-v7a' : 'armeabi-v7a',
-            'natives-arm64-v8a'   : 'arm64-v8a',
-            'natives-x86'         : 'x86',
-            'natives-x86_64'      : 'x86_64'
+            'natives-arm64-v8a'   : 'arm64-v8a'
         ]
 
         configurations.natives.files.each { nativeJar ->
@@ -72,7 +74,7 @@ tasks.register('copyAndroidNatives') {
             }
         }
 
-        ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'].each { abi ->
+        ['armeabi-v7a', 'arm64-v8a'].each { abi ->
             def dir = file("src/main/jniLibs/${abi}")
             if (!fileTree(dir).matching { include 'libgdx.so' }.files) {
                 throw new GradleException("libgdx.so was not extracted for ${abi}")
