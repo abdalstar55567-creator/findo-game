@@ -76,7 +76,7 @@ class MainActivity : Activity() {
         }
         val scroll = ScrollView(this).apply {
             isFillViewport = true
-            addView(reportView, ScrollView.LayoutParams(-1, -2))
+            addView(reportView, android.view.ViewGroup.LayoutParams(-1, -2))
         }
 
         val dialog = android.app.AlertDialog.Builder(this)
