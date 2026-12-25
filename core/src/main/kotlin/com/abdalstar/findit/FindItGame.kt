@@ -220,6 +220,8 @@ class FindItGame(
         if (::viewport.isInitialized) viewport.update(width, height, true)
     }
 
+
+
     override fun dispose() {
         if (::scene.isInitialized) scene.dispose()
         if (::batch.isInitialized) batch.dispose()
