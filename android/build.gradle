@@ -3,6 +3,12 @@ plugins {
     id 'org.jetbrains.kotlin.android'
 }
 
+// libGDX native libraries are packaged inside classifier JARs.
+// Extract them into Android's standard jniLibs directory before building.
+configurations {
+    natives
+}
+
 android {
     namespace 'com.abdalstar.findit'
     compileSdk 35
@@ -11,8 +17,14 @@ android {
         applicationId 'com.abdalstar.findit'
         minSdk 23
         targetSdk 35
-        versionCode 8
-        versionName '0.7.1'
+        versionCode 9
+        versionName '0.7.2'
+    }
+
+    sourceSets {
+        main {
+            jniLibs.srcDirs = ['src/main/jniLibs']
+        }
     }
 
     compileOptions {
@@ -28,6 +40,47 @@ dependencies {
     implementation project(':core')
     implementation "com.badlogicgames.gdx:gdx:1.13.1"
     implementation "com.badlogicgames.gdx:gdx-backend-android:1.13.1"
-    implementation "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a"
-    implementation "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a"
+
+    // Native binaries for common Android CPU architectures.
+    natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-armeabi-v7a"
+    natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-arm64-v8a"
+    natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86"
+    natives "com.badlogicgames.gdx:gdx-platform:1.13.1:natives-x86_64"
+}
+
+tasks.register('copyAndroidNatives') {
+    doLast {
+        def abiByClassifier = [
+            'natives-armeabi-v7a' : 'armeabi-v7a',
+            'natives-arm64-v8a'   : 'arm64-v8a',
+            'natives-x86'         : 'x86',
+            'natives-x86_64'      : 'x86_64'
+        ]
+
+        configurations.natives.files.each { nativeJar ->
+            def classifier = abiByClassifier.keySet().find { nativeJar.name.contains(it) }
+            if (classifier != null) {
+                def abi = abiByClassifier[classifier]
+                def outputDir = file("src/main/jniLibs/${abi}")
+                outputDir.mkdirs()
+                copy {
+                    from zipTree(nativeJar).matching { include '**/*.so' }
+                    into outputDir
+                    eachFile { details -> details.path = details.name }
+                    includeEmptyDirs = false
+                }
+            }
+        }
+
+        ['armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'].each { abi ->
+            def dir = file("src/main/jniLibs/${abi}")
+            if (!fileTree(dir).matching { include 'libgdx.so' }.files) {
+                throw new GradleException("libgdx.so was not extracted for ${abi}")
+            }
+        }
+    }
+}
+
+tasks.named('preBuild').configure {
+    dependsOn tasks.named('copyAndroidNatives')
 }

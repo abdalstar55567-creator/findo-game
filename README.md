@@ -87,3 +87,13 @@ android/build/outputs/apk/debug/android-debug.apk
 ## الترخيص
 
 يُحدد ترخيص المشروع وأصوله قبل النشر العام.
+
+## الإصدار 0.7.2 — إصلاح مكتبات libGDX الأصلية
+
+- **سبب العطل السابق:** لم تكن مكتبة `libgdx.so` الأصلية موجودة داخل APK، لذلك فشل `AndroidLauncher` عند تهيئة libGDX.
+- أضيفت تبعيات natives لأجهزة `armeabi-v7a` و`arm64-v8a` و`x86` و`x86_64`.
+- ينسخ Gradle ملفات `.so` من حزم libGDX إلى `android/src/main/jniLibs/<ABI>` قبل `preBuild`.
+- يتحقق `copyAndroidNatives` من وجود `libgdx.so` لكل ABI قبل متابعة البناء.
+- رقم الإصدار: `0.7.2`، ورقم البناء: `9`.
+
+**التحقق المطلوب:** نجاح GitHub Actions ثم فحص APK الناتج وتثبيته على الهاتف. لم يُدّعَ نجاح بناء فعلي قبل تنفيذ GitHub Actions.
