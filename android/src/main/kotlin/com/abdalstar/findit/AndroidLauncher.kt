@@ -14,8 +14,7 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
         super.onCreate(savedInstanceState)
         installCrashLogger()
         try {
-            // Remove the previous report so MainActivity only displays a new crash.
-            File(filesDir, CRASH_FILE).delete()
+            // Preserve any earlier report until the user copies it from MainActivity.
             val levelId = intent.getIntExtra("LEVEL_ID", 1)
             val config = AndroidApplicationConfiguration().apply {
                 useAccelerometer = false

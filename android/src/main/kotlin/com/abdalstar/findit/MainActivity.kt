@@ -2,6 +2,9 @@ package com.abdalstar.findit
 
 import android.app.Activity
 import android.content.Intent
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -51,15 +54,61 @@ class MainActivity : Activity() {
     }
 
     private fun showPreviousCrashIfAny() {
-        val report = File(filesDir, AndroidLauncher.CRASH_FILE)
-        if (!report.isFile) return
-        val details = try { report.readText().take(12000) } catch (_: Throwable) { "Unable to read crash report." }
-        report.delete()
-        android.app.AlertDialog.Builder(this)
-            .setTitle(if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) "تقرير خطأ فايندو" else "Findo crash report")
-            .setMessage(details)
-            .setPositiveButton(android.R.string.ok, null)
-            .show()
+        val reportFile = File(filesDir, AndroidLauncher.CRASH_FILE)
+        if (!reportFile.isFile || isFinishing || isDestroyed) return
+
+        val details = try {
+            // Read the complete report, with a safety limit for exceptionally large logs.
+            reportFile.readText(Charsets.UTF_8).take(250_000)
+        } catch (error: Throwable) {
+            "Unable to read crash report: ${error.message ?: error.javaClass.simpleName}"
+        }
+
+        val arabic = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val reportView = TextView(this).apply {
+            text = details.ifBlank { "Crash report is empty." }
+            textSize = 12f
+            setTextIsSelectable(true)
+            setTextColor(Color.rgb(25, 35, 48))
+            setPadding(dp(16), dp(14), dp(16), dp(14))
+            textDirection = View.TEXT_DIRECTION_LTR
+            gravity = Gravity.START
+        }
+        val scroll = ScrollView(this).apply {
+            isFillViewport = true
+            addView(reportView, ScrollView.LayoutParams(-1, -2))
+        }
+
+        val dialog = android.app.AlertDialog.Builder(this)
+            .setTitle(if (arabic) "تقرير خطأ فايندو" else "Findo crash report")
+            .setView(scroll)
+            .setPositiveButton(if (arabic) "نسخ التقرير بالكامل" else "Copy full report", null)
+            .setNegativeButton(if (arabic) "إغلاق" else "Close", null)
+            .create()
+
+        dialog.setOnShowListener {
+            dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                try {
+                    val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(ClipData.newPlainText("Findo crash report", details))
+                    // Keep the report until the user has successfully copied it.
+                    reportFile.delete()
+                    android.widget.Toast.makeText(
+                        this,
+                        if (arabic) "تم نسخ التقرير بالكامل" else "Crash report copied",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                    dialog.dismiss()
+                } catch (error: Throwable) {
+                    android.widget.Toast.makeText(
+                        this,
+                        if (arabic) "تعذر نسخ التقرير: ${error.message}" else "Could not copy report: ${error.message}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
+        dialog.show()
     }
 
     private fun renderLevelScreen() {
