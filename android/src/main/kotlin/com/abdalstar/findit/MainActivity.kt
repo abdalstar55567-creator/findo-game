@@ -13,6 +13,7 @@ import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import java.io.File
 
 /** Findo level browser. Level progress is stored locally on this device. */
 class MainActivity : Activity() {
@@ -46,6 +47,19 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (levels.isNotEmpty()) renderLevelScreen()
+        showPreviousCrashIfAny()
+    }
+
+    private fun showPreviousCrashIfAny() {
+        val report = File(filesDir, AndroidLauncher.CRASH_FILE)
+        if (!report.isFile) return
+        val details = try { report.readText().take(12000) } catch (_: Throwable) { "Unable to read crash report." }
+        report.delete()
+        android.app.AlertDialog.Builder(this)
+            .setTitle(if (resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL) "تقرير خطأ فايندو" else "Findo crash report")
+            .setMessage(details)
+            .setPositiveButton(android.R.string.ok, null)
+            .show()
     }
 
     private fun renderLevelScreen() {
