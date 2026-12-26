@@ -374,16 +374,17 @@ class AdventureMapView(
 
                 canvas.save()
                 canvas.clipRect(0f, top, w, bottom)
-                paint.style = Paint.Style.FILL
-                paint.shader = LinearGradient(0f, top, 0f, bottom, theme.colors, null, Shader.TileMode.CLAMP)
-                canvas.drawRect(0f, top, w, bottom, paint)
-                paint.shader = null
-
-                when (chapter) {
-                    WorldChapter.LANDMARKS -> drawLandmarks(canvas, w, top, bottom, theme)
-                    WorldChapter.MOVIES -> drawMovies(canvas, w, top, bottom, theme)
-                    WorldChapter.BOOKS -> drawBooks(canvas, w, top, bottom, theme)
-                    WorldChapter.CLASSIC_GAMES -> drawClassicGames(canvas, w, top, bottom, theme)
+                // Use a full illustrated vector scene for each chapter instead of abstract shapes.
+                val artworkRes = when (chapter) {
+                    WorldChapter.LANDMARKS -> R.drawable.map_amusement_park
+                    WorldChapter.MOVIES -> R.drawable.map_pirate_ship
+                    WorldChapter.BOOKS -> R.drawable.map_market
+                    WorldChapter.CLASSIC_GAMES -> R.drawable.map_water_city
+                }
+                context.getDrawable(artworkRes)?.let { artwork ->
+                    artwork.alpha = 245
+                    artwork.setBounds(0, top.toInt(), w.toInt(), bottom.toInt())
+                    artwork.draw(canvas)
                 }
                 drawChapterLabel(canvas, w, top, chapter)
 
