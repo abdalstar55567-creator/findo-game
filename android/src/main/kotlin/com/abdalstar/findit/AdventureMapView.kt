@@ -35,6 +35,7 @@ class AdventureMapView(
     private val bestStarsProvider: (Int) -> Int,
     private val bestScoreProvider: (Int) -> Int,
     private val stageTitleProvider: (Int) -> String,
+    private val chapterTitleProvider: (WorldChapter) -> String,
     private val soonLabel: String,
     private val onStageClick: (StageDefinition, Boolean) -> Unit
 ) : FrameLayout(context) {
@@ -56,7 +57,7 @@ class AdventureMapView(
             nodePoints += xPattern[index % xPattern.size] to (bottomFrac - index * step)
         }
 
-        val backdrop = MapSceneryView(context, nodePoints, stages)
+        val backdrop = MapSceneryView(context, nodePoints, stages, chapterTitleProvider)
         addView(backdrop, LayoutParams(LayoutParams.MATCH_PARENT, dp(mapHeightDp)))
 
         addOnLayoutChangeListener { _, left, _, right, _, _, _, _, _ ->
@@ -339,7 +340,8 @@ class AdventureMapView(
     private inner class MapSceneryView(
         context: Context,
         private val points: List<Pair<Float, Float>>,
-        private val allStages: List<StageDefinition>
+        private val allStages: List<StageDefinition>,
+        private val chapterTitleProvider: (WorldChapter) -> String
     ) : View(context) {
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -383,6 +385,7 @@ class AdventureMapView(
                     WorldChapter.BOOKS -> drawBooks(canvas, w, top, bottom, theme)
                     WorldChapter.CLASSIC_GAMES -> drawClassicGames(canvas, w, top, bottom, theme)
                 }
+                drawChapterLabel(canvas, w, top, chapter)
 
                 // Soft separator makes each chapter's illustrated environment distinct.
                 if (first > 0) {
@@ -392,6 +395,29 @@ class AdventureMapView(
                 }
                 canvas.restore()
             }
+        }
+
+        private fun drawChapterLabel(canvas: Canvas, w: Float, top: Float, chapter: WorldChapter) {
+            val lastIndex = allStages.indexOfLast { it.chapter == chapter }
+            val nodeX = points.getOrNull(lastIndex)?.first ?: 0.5f
+            val boxW = minOf(dp(190).toFloat(), w * 0.46f)
+            val boxH = dp(36).toFloat()
+            val left = if (nodeX > 0.5f) dp(9).toFloat() else w - boxW - dp(9)
+            val boxTop = top + dp(10)
+            paint.style = Paint.Style.FILL
+            paint.color = Color.argb(188, 8, 22, 42)
+            canvas.drawRoundRect(left, boxTop, left + boxW, boxTop + boxH, dp(12).toFloat(), dp(12).toFloat(), paint)
+            paint.color = Color.rgb(255, 232, 145)
+            paint.typeface = Typeface.DEFAULT_BOLD
+            paint.textSize = dp(12).toFloat()
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(
+                "${chapter.icon}  ${chapterTitleProvider(chapter)}",
+                left + boxW / 2f,
+                boxTop + dp(23),
+                paint
+            )
+            paint.textAlign = Paint.Align.LEFT
         }
 
         private fun drawLandmarks(canvas: Canvas, w: Float, top: Float, bottom: Float, theme: ChapterTheme) {
