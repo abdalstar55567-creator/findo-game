@@ -24,8 +24,6 @@ import java.io.File
  */
 class MainActivity : Activity() {
 
-    private var selectedChapter: WorldChapter = WorldChapter.LANDMARKS
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         renderLevelScreen()
@@ -58,13 +56,6 @@ class MainActivity : Activity() {
         WorldChapter.MOVIES -> R.string.chapter_movies
         WorldChapter.BOOKS -> R.string.chapter_books
         WorldChapter.CLASSIC_GAMES -> R.string.chapter_games
-    }
-
-    private fun chapterTabColor(chapter: WorldChapter): Pair<Int, Int> = when (chapter) {
-        WorldChapter.LANDMARKS -> Color.rgb(42, 168, 228) to Color.rgb(18, 102, 152)
-        WorldChapter.MOVIES -> Color.rgb(138, 72, 214) to Color.rgb(78, 32, 136)
-        WorldChapter.BOOKS -> Color.rgb(46, 152, 114) to Color.rgb(20, 92, 66)
-        WorldChapter.CLASSIC_GAMES -> Color.rgb(232, 92, 112) to Color.rgb(154, 38, 56)
     }
 
     private fun showSettingsDialog() {
@@ -300,84 +291,16 @@ class MainActivity : Activity() {
             bottomMargin = dp(8)
         })
 
-        // 4 Chapter World Tabs (Landmarks / Movies / Books / Classic Games)
-        val tabsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
-        }
-        WorldChapter.values().forEachIndexed { idx, chapter ->
-            val active = chapter == selectedChapter
-            val chapterStages = WorldCatalog.stagesIn(chapter)
-            val chStars = chapterStages.sumOf { prefs.getInt("best_stars_${it.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS) }
-            val chMax = chapterStages.size * ScoringSystem.MAX_STARS
-            val (fill, lip) = chapterTabColor(chapter)
-
-            val tab = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                setPadding(dp(4), dp(5), dp(4), dp(8))
-                alpha = if (active) 1f else 0.72f
-                background = CartoonUi.cartoonBox(
-                    this@MainActivity,
-                    fillColor = if (active) fill else Color.rgb(22, 42, 72),
-                    lipColor = if (active) lip else Color.rgb(12, 24, 44),
-                    strokeColor = if (active) Color.rgb(255, 232, 118) else Color.rgb(66, 92, 128),
-                    cornerDp = 14,
-                    lipDp = 3,
-                    strokeDp = if (active) 2 else 1,
-                    glossy = active
-                )
-                setOnClickListener {
-                    if (selectedChapter != chapter) {
-                        selectedChapter = chapter
-                        renderLevelScreen()
-                    }
-                }
-            }
-            val icon = TextView(this).apply {
-                text = chapter.icon
-                textSize = 18f
-                gravity = Gravity.CENTER
-            }
-            val title = TextView(this).apply {
-                text = getString(chapterTitleRes(chapter))
-                textSize = 11f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.WHITE)
-                gravity = Gravity.CENTER
-                maxLines = 1
-            }
-            val chStarText = TextView(this).apply {
-                text = "★ $chStars/$chMax"
-                textSize = 9.5f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(if (active) Color.rgb(255, 244, 148) else Color.rgb(190, 210, 235))
-                gravity = Gravity.CENTER
-            }
-            tab.addView(icon)
-            tab.addView(title)
-            tab.addView(chStarText)
-
-            tabsRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply {
-                if (idx > 0) marginStart = dp(4)
-            })
-        }
-        root.addView(tabsRow, LinearLayout.LayoutParams(-1, -2).apply {
-            bottomMargin = dp(8)
-        })
-
-        // Scrollable Candy Crush-style adventure map for the selected chapter
+        // One continuous Candy Crush-style adventure map containing every chapter.
         val mapScroll = ScrollView(this).apply {
             isFillViewport = true
             isVerticalScrollBarEnabled = false
             clipChildren = false
             clipToPadding = false
         }
-        val chapterStages = WorldCatalog.stagesIn(selectedChapter)
         val mapView = AdventureMapView(
             context = this,
-            chapter = selectedChapter,
-            stages = chapterStages,
+            stages = WorldCatalog.stages,
             unlockedLevel = unlocked,
             bestStarsProvider = { id -> prefs.getInt("best_stars_$id", 0).coerceIn(0, ScoringSystem.MAX_STARS) },
             bestScoreProvider = { id -> prefs.getInt("best_score_$id", 0).coerceAtLeast(0) },
