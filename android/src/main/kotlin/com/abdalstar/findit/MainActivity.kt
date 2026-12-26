@@ -305,6 +305,7 @@ class MainActivity : Activity() {
             bestStarsProvider = { id -> prefs.getInt("best_stars_$id", 0).coerceIn(0, ScoringSystem.MAX_STARS) },
             bestScoreProvider = { id -> prefs.getInt("best_score_$id", 0).coerceAtLeast(0) },
             stageTitleProvider = { id -> getString(stageTitleRes(id)) },
+            chapterTitleProvider = { chapter -> getString(chapterTitleRes(chapter)) },
             soonLabel = getString(R.string.stage_coming_soon),
             onStageClick = { stage, isUnlocked ->
                 when {
