@@ -346,6 +346,25 @@ class AdventureMapView(
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val road = Path()
+        private var animationPhase = 0f
+        private val ambienceAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 9_000L
+            repeatCount = ValueAnimator.INFINITE
+            addUpdateListener {
+                animationPhase = it.animatedValue as Float
+                invalidate()
+            }
+        }
+
+        override fun onAttachedToWindow() {
+            super.onAttachedToWindow()
+            ambienceAnimator.start()
+        }
+
+        override fun onDetachedFromWindow() {
+            ambienceAnimator.cancel()
+            super.onDetachedFromWindow()
+        }
 
         override fun onDraw(canvas: Canvas) {
             super.onDraw(canvas)
@@ -382,10 +401,17 @@ class AdventureMapView(
                     WorldChapter.CLASSIC_GAMES -> R.drawable.map_water_city
                 }
                 context.getDrawable(artworkRes)?.let { artwork ->
-                    artwork.alpha = 245
+                    // A tiny, slow camera drift and overscan create a layered 2.5D parallax feel.
+                    val drift = kotlin.math.sin(animationPhase * Math.PI * 2.0).toFloat() * dp(5)
+                    val save = canvas.save()
+                    canvas.translate(drift, 0f)
+                    canvas.scale(1.035f, 1.025f, w / 2f, (top + bottom) / 2f)
+                    artwork.alpha = 255
                     artwork.setBounds(0, top.toInt(), w.toInt(), bottom.toInt())
                     artwork.draw(canvas)
+                    canvas.restoreToCount(save)
                 }
+                drawAmbientMotion(canvas, w, top, bottom, chapter)
                 drawChapterLabel(canvas, w, top, chapter)
 
                 // Soft separator makes each chapter's illustrated environment distinct.
@@ -395,6 +421,91 @@ class AdventureMapView(
                     canvas.drawLine(0f, bottom, w, bottom, paint)
                 }
                 canvas.restore()
+            }
+        }
+
+        /**
+         * Medium-speed ambience: drifting clouds/bubbles, floating sparkles and soft
+         * moving light bands. These overlays are deliberately subtle so stage labels
+         * and the road remain easy to read.
+         */
+        private fun drawAmbientMotion(canvas: Canvas, w: Float, top: Float, bottom: Float, chapter: WorldChapter) {
+            val height = bottom - top
+            val phase = animationPhase
+            val drift = (phase * w * 0.22f) % (w + dp(70))
+            val waveY = top + height * 0.70f
+
+            paint.style = Paint.Style.FILL
+            paint.shader = LinearGradient(
+                0f, top + height * (0.18f + phase * 0.25f), w,
+                top + height * (0.48f + phase * 0.25f),
+                intArrayOf(Color.argb(0, 255, 255, 255), Color.argb(38, 255, 255, 255), Color.argb(0, 255, 255, 255)),
+                null, Shader.TileMode.CLAMP
+            )
+            canvas.drawRect(0f, top, w, bottom, paint)
+            paint.shader = null
+
+            when (chapter) {
+                WorldChapter.LANDMARKS, WorldChapter.MOVIES -> {
+                    for (i in 0..2) {
+                        val baseX = i * w * 0.43f + drift * (if (i % 2 == 0) 1f else -0.72f)
+                        val x = ((baseX % (w + dp(90))) + (w + dp(90))) % (w + dp(90)) - dp(45)
+                        val y = top + height * (0.16f + i * 0.19f)
+                        paint.color = Color.argb(72, 255, 255, 255)
+                        canvas.drawOval(x, y, x + dp(48), y + dp(16), paint)
+                        canvas.drawCircle(x + dp(15), y, dp(12).toFloat(), paint)
+                        canvas.drawCircle(x + dp(30), y - dp(4), dp(15).toFloat(), paint)
+                    }
+                }
+                WorldChapter.BOOKS -> {
+                    for (i in 0..10) {
+                        val x = w * ((i * 0.137f + phase * 0.11f) % 1f)
+                        val y = top + height * ((i * 0.173f - phase * 0.34f + 1f) % 1f)
+                        val alpha = (85 + 65 * kotlin.math.sin((phase * 6.28f + i).toDouble()).toFloat()).toInt().coerceIn(25, 150)
+                        paint.color = Color.argb(alpha, 255, 232, 142)
+                        canvas.drawCircle(x, y, dp(if (i % 3 == 0) 3 else 2).toFloat(), paint)
+                    }
+                }
+                WorldChapter.CLASSIC_GAMES -> {
+                    for (i in 0..8) {
+                        val x = w * (0.08f + (i % 3) * 0.40f)
+                        val y = top + height * (0.16f + (i / 3) * 0.28f)
+                        val pulse = (0.5 + 0.5 * kotlin.math.sin(phase * Math.PI * 2.0 + i)).toFloat()
+                        paint.color = Color.argb((35 + pulse * 75).toInt(), 110, 245, 235)
+                        canvas.drawRoundRect(x, y, x + dp(8), y + dp(8), dp(3).toFloat(), dp(3).toFloat(), paint)
+                    }
+                }
+            }
+
+            for (i in 0..5) {
+                val x = w * ((i * 0.197f + phase * (0.16f + (i % 2) * 0.05f)) % 1f)
+                val y = top + height * (0.12f + ((i * 0.219f + phase * 0.31f) % 0.76f))
+                val pulse = (0.35 + 0.65 * (0.5 + 0.5 * kotlin.math.sin(phase * Math.PI * 2.0 + i * 1.7))).toFloat()
+                paint.color = Color.argb((pulse * 125).toInt(), 255, 250, 205)
+                canvas.drawCircle(x, y, dp(2).toFloat() * pulse, paint)
+                if (i % 2 == 0) {
+                    paint.strokeWidth = dp(1).toFloat()
+                    canvas.drawLine(x - dp(4), y, x + dp(4), y, paint)
+                    canvas.drawLine(x, y - dp(4), x, y + dp(4), paint)
+                }
+            }
+
+            if (chapter == WorldChapter.MOVIES || chapter == WorldChapter.CLASSIC_GAMES) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = dp(2).toFloat()
+                paint.color = Color.argb(65, 220, 250, 255)
+                val wave = Path()
+                for (line in 0..2) {
+                    wave.reset()
+                    for (step in 0..12) {
+                        val x = w * step / 12f
+                        val y = waveY + line * dp(12) +
+                            kotlin.math.sin((step * 0.72 + phase * Math.PI * 2.0 + line).toDouble()).toFloat() * dp(5)
+                        if (step == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
+                    }
+                    canvas.drawPath(wave, paint)
+                }
+                paint.style = Paint.Style.FILL
             }
         }
 
@@ -568,7 +679,7 @@ class AdventureMapView(
             canvas.drawPath(road, paint)
             paint.color = Color.WHITE
             paint.strokeWidth = dp(3).toFloat()
-            paint.pathEffect = DashPathEffect(floatArrayOf(dp(11).toFloat(), dp(13).toFloat()), 0f)
+            paint.pathEffect = DashPathEffect(floatArrayOf(dp(11).toFloat(), dp(13).toFloat()), dp(24).toFloat() * animationPhase)
             canvas.drawPath(road, paint)
             paint.pathEffect = null
             paint.style = Paint.Style.FILL
