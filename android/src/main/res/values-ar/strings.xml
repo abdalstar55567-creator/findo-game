@@ -24,4 +24,23 @@
     <string name="level_8">مصنع الألعاب</string>
     <string name="level_9">حديقة الحيوان</string>
     <string name="level_10">المنزل الغامض</string>
+    <string name="total_stars">النجوم: %1$d/%2$d</string>
+    <string name="total_score">النقاط: %1$d</string>
+    <string name="best_score_label">★ %1$d</string>
+    <string name="not_played_yet">العب</string>
+    <string name="complete_title_3">مذهل! أداء مثالي!</string>
+    <string name="complete_title_2">رائع! أحسنت!</string>
+    <string name="complete_title_1">اكتملت المرحلة!</string>
+    <string name="score_targets">العناصر (%1$d/%2$d)</string>
+    <string name="score_completion">إكمال المرحلة</string>
+    <string name="score_no_hint">بدون تلميح</string>
+    <string name="score_no_mistake">بدون أخطاء</string>
+    <string name="score_mistakes">الأخطاء (%1$d)</string>
+    <string name="score_hints">التلميحات (%1$d)</string>
+    <string name="score_points_plus">+%1$d</string>
+    <string name="score_points_minus">-%1$d</string>
+    <string name="score_points_zero">0</string>
+    <string name="play_again">إعادة اللعب</string>
+    <string name="back_to_levels">المراحل</string>
+    <string name="new_record">رقم قياسي!</string>
 </resources>

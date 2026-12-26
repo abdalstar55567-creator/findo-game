@@ -1,17 +1,18 @@
 package com.abdalstar.findit
 
+import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.Intent
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
-import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
-import android.widget.Button
+import android.view.animation.OvershootInterpolator
 import android.widget.GridLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -26,20 +27,21 @@ class MainActivity : Activity() {
         val icon: String,
         val titleRes: Int,
         val difficultyRes: Int,
-        val color: Int
+        val color: Int,
+        val lipColor: Int
     )
 
     private val levels = listOf(
-        Level(1, "🎡", R.string.level_1, R.string.difficulty_easy, Color.rgb(255, 205, 75)),
-        Level(2, "🏴‍☠️", R.string.level_2, R.string.difficulty_hard, Color.rgb(239, 111, 108)),
-        Level(3, "🪄", R.string.level_3, R.string.difficulty_medium, Color.rgb(157, 130, 235)),
-        Level(4, "🏺", R.string.level_4, R.string.difficulty_hard, Color.rgb(224, 151, 92)),
-        Level(5, "🌊", R.string.level_5, R.string.difficulty_medium, Color.rgb(75, 177, 218)),
-        Level(6, "🦕", R.string.level_6, R.string.difficulty_easy, Color.rgb(112, 194, 132)),
-        Level(7, "🚀", R.string.level_7, R.string.difficulty_hard, Color.rgb(105, 145, 220)),
-        Level(8, "🧸", R.string.level_8, R.string.difficulty_medium, Color.rgb(232, 153, 185)),
-        Level(9, "🦁", R.string.level_9, R.string.difficulty_easy, Color.rgb(225, 174, 91)),
-        Level(10, "🏚️", R.string.level_10, R.string.difficulty_hard, Color.rgb(143, 150, 170))
+        Level(1, "🎡", R.string.level_1, R.string.difficulty_easy, Color.rgb(255, 205, 75), Color.rgb(176, 122, 16)),
+        Level(2, "🏴‍☠️", R.string.level_2, R.string.difficulty_hard, Color.rgb(239, 111, 108), Color.rgb(148, 42, 42)),
+        Level(3, "🪄", R.string.level_3, R.string.difficulty_medium, Color.rgb(157, 130, 235), Color.rgb(86, 56, 160)),
+        Level(4, "🏺", R.string.level_4, R.string.difficulty_hard, Color.rgb(224, 151, 92), Color.rgb(146, 78, 28)),
+        Level(5, "🌊", R.string.level_5, R.string.difficulty_medium, Color.rgb(75, 177, 218), Color.rgb(28, 104, 148)),
+        Level(6, "🦕", R.string.level_6, R.string.difficulty_easy, Color.rgb(112, 194, 132), Color.rgb(42, 124, 66)),
+        Level(7, "🚀", R.string.level_7, R.string.difficulty_hard, Color.rgb(105, 145, 220), Color.rgb(42, 74, 144)),
+        Level(8, "🧸", R.string.level_8, R.string.difficulty_medium, Color.rgb(232, 153, 185), Color.rgb(154, 72, 108)),
+        Level(9, "🦁", R.string.level_9, R.string.difficulty_easy, Color.rgb(225, 174, 91), Color.rgb(148, 98, 24)),
+        Level(10, "🏚️", R.string.level_10, R.string.difficulty_hard, Color.rgb(143, 150, 170), Color.rgb(72, 78, 98))
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -113,12 +115,20 @@ class MainActivity : Activity() {
 
     private fun renderLevelScreen() {
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val unlocked = getSharedPreferences("findo_progress", MODE_PRIVATE)
-            .getInt("unlocked_level", 1).coerceIn(1, levels.size)
+        val prefs = getSharedPreferences("findo_progress", MODE_PRIVATE)
+        val unlocked = prefs.getInt("unlocked_level", 1).coerceIn(1, levels.size)
+
+        var totalStars = 0
+        var totalScore = 0
+        levels.forEach { level ->
+            totalStars += prefs.getInt("best_stars_${level.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS)
+            totalScore += prefs.getInt("best_score_${level.id}", 0).coerceAtLeast(0)
+        }
+        val maxTotalStars = levels.size * ScoringSystem.MAX_STARS
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(18), dp(20), dp(12))
+            setPadding(dp(18), dp(16), dp(18), dp(10))
             setBackgroundColor(Color.rgb(9, 24, 48))
             layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
@@ -132,12 +142,22 @@ class MainActivity : Activity() {
             textSize = 30f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
+            setShadowLayer(4f, 0f, 3f, Color.rgb(4, 12, 26))
         }
         val settings = TextView(this).apply {
             text = "⚙"
-            textSize = 25f
+            textSize = 23f
             gravity = Gravity.CENTER
-            setTextColor(Color.rgb(255, 205, 75))
+            setTextColor(Color.rgb(255, 214, 78))
+            background = CartoonUi.cartoonBox(
+                this@MainActivity,
+                fillColor = Color.rgb(24, 48, 82),
+                lipColor = Color.rgb(12, 26, 48),
+                strokeColor = Color.rgb(255, 205, 75),
+                cornerDp = 14,
+                lipDp = 3,
+                strokeDp = 2
+            )
             setOnClickListener {
                 android.app.AlertDialog.Builder(this@MainActivity)
                     .setTitle(R.string.settings)
@@ -147,40 +167,106 @@ class MainActivity : Activity() {
             }
         }
         header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(settings, LinearLayout.LayoutParams(dp(48), dp(48)))
+        header.addView(settings, LinearLayout.LayoutParams(dp(46), dp(46)))
         root.addView(header)
+
+        // Chunky cartoon totals bar (total earned stars + total best score).
+        val summaryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+        }
+        val starsSummary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(5), dp(12), dp(8))
+            background = CartoonUi.cartoonBox(
+                this@MainActivity,
+                fillColor = Color.rgb(26, 52, 90),
+                lipColor = Color.rgb(12, 26, 48),
+                strokeColor = Color.rgb(255, 205, 75),
+                cornerDp = 18,
+                lipDp = 4,
+                strokeDp = 2
+            )
+        }
+        val summaryStarIcon = CartoonStarView(this).apply { filled = true }
+        val summaryStarText = TextView(this).apply {
+            text = getString(R.string.total_stars, totalStars, maxTotalStars)
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(255, 232, 92))
+        }
+        starsSummary.addView(summaryStarIcon, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
+            marginEnd = dp(6)
+        })
+        starsSummary.addView(summaryStarText, LinearLayout.LayoutParams(-2, -2))
+
+        val scoreSummary = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(12), dp(6), dp(12), dp(9))
+            background = CartoonUi.cartoonBox(
+                this@MainActivity,
+                fillColor = Color.rgb(26, 52, 90),
+                lipColor = Color.rgb(12, 26, 48),
+                strokeColor = Color.rgb(75, 198, 255),
+                cornerDp = 18,
+                lipDp = 4,
+                strokeDp = 2
+            )
+        }
+        val summaryScoreText = TextView(this).apply {
+            text = getString(R.string.total_score, totalScore)
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(225, 245, 255))
+        }
+        scoreSummary.addView(summaryScoreText, LinearLayout.LayoutParams(-2, -2))
+
+        summaryRow.addView(starsSummary, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginEnd = dp(5)
+        })
+        summaryRow.addView(scoreSummary, LinearLayout.LayoutParams(0, -2, 1f).apply {
+            marginStart = dp(5)
+        })
+        root.addView(summaryRow, LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = dp(8)
+            bottomMargin = dp(8)
+        })
 
         val heading = TextView(this).apply {
             text = getString(R.string.choose_level)
-            textSize = 23f
+            textSize = 21f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(44)))
+        root.addView(heading, LinearLayout.LayoutParams(-1, dp(34)))
 
         val subheading = TextView(this).apply {
             text = getString(R.string.level_progress, unlocked, levels.size)
-            textSize = 14f
+            textSize = 13f
             setTextColor(Color.rgb(190, 207, 229))
             gravity = Gravity.CENTER
         }
-        root.addView(subheading, LinearLayout.LayoutParams(-1, dp(28)))
+        root.addView(subheading, LinearLayout.LayoutParams(-1, dp(24)))
 
         val scroll = ScrollView(this).apply { isFillViewport = true }
         val grid = GridLayout(this).apply {
             columnCount = 2
             alignmentMode = GridLayout.ALIGN_BOUNDS
             useDefaultMargins = false
-            setPadding(0, dp(8), 0, dp(18))
+            setPadding(0, dp(6), 0, dp(16))
         }
 
         levels.forEach { level ->
             val isUnlocked = level.id <= unlocked
-            val card = createLevelCard(level, isUnlocked)
+            val bestStars = prefs.getInt("best_stars_${level.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS)
+            val bestScore = prefs.getInt("best_score_${level.id}", 0).coerceAtLeast(0)
+            val card = createLevelCard(level, isUnlocked, bestStars, bestScore)
             val params = GridLayout.LayoutParams().apply {
                 width = 0
-                height = dp(142)
+                height = dp(170)
                 columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
                 setMargins(dp(5), dp(5), dp(5), dp(5))
             }
@@ -192,20 +278,29 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun createLevelCard(level: Level, unlocked: Boolean): View {
+    @SuppressLint("ClickableViewAccessibility")
+    private fun createLevelCard(level: Level, unlocked: Boolean, bestStars: Int, bestScore: Int): View {
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(8), dp(10), dp(8), dp(10))
-            background = roundedBackground(
-                if (unlocked) Color.rgb(24, 48, 78) else Color.rgb(19, 34, 55),
-                if (unlocked) level.color else Color.rgb(70, 85, 105)
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(8), dp(9), dp(8), dp(12))
+            background = CartoonUi.cartoonBox(
+                this@MainActivity,
+                fillColor = if (unlocked) Color.rgb(24, 50, 84) else Color.rgb(18, 32, 52),
+                lipColor = if (unlocked) Color.rgb(12, 24, 44) else Color.rgb(10, 18, 32),
+                strokeColor = if (unlocked) level.color else Color.rgb(66, 82, 102),
+                cornerDp = 18,
+                lipDp = 5,
+                strokeDp = if (unlocked) 3 else 2,
+                glossy = unlocked
             )
             alpha = if (unlocked) 1f else 0.72f
             setOnClickListener {
                 if (unlocked) {
-                    startActivity(Intent(this@MainActivity, AndroidLauncher::class.java)
-                        .putExtra("LEVEL_ID", level.id))
+                    startActivity(
+                        Intent(this@MainActivity, AndroidLauncher::class.java)
+                            .putExtra("LEVEL_ID", level.id)
+                    )
                 } else {
                     android.app.AlertDialog.Builder(this@MainActivity)
                         .setTitle(R.string.level_locked)
@@ -214,44 +309,82 @@ class MainActivity : Activity() {
                         .show()
                 }
             }
+            if (unlocked) {
+                setOnTouchListener { view, event ->
+                    when (event.action) {
+                        MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80).start()
+                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                            view.animate().scaleX(1f).scaleY(1f).setDuration(140)
+                                .setInterpolator(OvershootInterpolator(2.0f)).start()
+                        }
+                    }
+                    false
+                }
+            }
         }
 
-        val top = TextView(this).apply {
-            text = "${level.icon}   ${if (unlocked) "★" else "🔒"}"
-            textSize = 25f
+        val iconText = TextView(this).apply {
+            text = if (unlocked) level.icon else "${level.icon} 🔒"
+            textSize = 26f
             gravity = Gravity.CENTER
         }
         val number = TextView(this).apply {
             text = getString(R.string.level_number, level.id)
-            textSize = 12f
+            textSize = 11f
+            typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(190, 207, 229))
             gravity = Gravity.CENTER
         }
         val title = TextView(this).apply {
             text = getString(level.titleRes)
-            textSize = 16f
+            textSize = 15f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
             maxLines = 2
         }
-        val difficulty = TextView(this).apply {
-            text = getString(level.difficultyRes)
-            textSize = 12f
-            setTextColor(level.color)
-            gravity = Gravity.CENTER
-        }
-        card.addView(top, matchWrap())
+
+        card.addView(iconText, matchWrap())
         card.addView(number, matchWrap())
         card.addView(title, LinearLayout.LayoutParams(-1, 0, 1f))
-        card.addView(difficulty, matchWrap())
-        return card
-    }
 
-    private fun roundedBackground(fill: Int, stroke: Int) = GradientDrawable().apply {
-        setColor(fill)
-        cornerRadius = dp(18).toFloat()
-        setStroke(dp(2), stroke)
+        if (unlocked) {
+            val starsRow = CartoonStarsRowView(this, sideSizeDp = 22, centerSizeDp = 27, showGlow = false)
+            starsRow.setStars(bestStars)
+            card.addView(starsRow, LinearLayout.LayoutParams(-2, -2).apply {
+                bottomMargin = dp(2)
+            })
+
+            val scoreBadge = TextView(this).apply {
+                text = if (bestScore > 0) getString(R.string.best_score_label, bestScore) else getString(R.string.not_played_yet)
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (bestScore > 0) Color.rgb(255, 228, 86) else Color.WHITE)
+                gravity = Gravity.CENTER
+                setPadding(dp(10), dp(2), dp(10), dp(4))
+                background = CartoonUi.cartoonBox(
+                    this@MainActivity,
+                    fillColor = if (bestScore > 0) Color.rgb(14, 30, 54) else Color.rgb(46, 188, 98),
+                    lipColor = if (bestScore > 0) Color.rgb(8, 18, 34) else Color.rgb(20, 118, 56),
+                    strokeColor = if (bestScore > 0) level.color else Color.rgb(18, 66, 36),
+                    cornerDp = 10,
+                    lipDp = 2,
+                    strokeDp = 1,
+                    glossy = false
+                )
+            }
+            card.addView(scoreBadge, LinearLayout.LayoutParams(-2, -2))
+        } else {
+            val difficulty = TextView(this).apply {
+                text = getString(level.difficultyRes)
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(level.color)
+                gravity = Gravity.CENTER
+            }
+            card.addView(difficulty, matchWrap())
+        }
+        return card
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT)
