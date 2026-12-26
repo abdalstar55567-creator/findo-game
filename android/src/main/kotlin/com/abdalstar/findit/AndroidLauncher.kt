@@ -46,12 +46,37 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
             }
             game = FindItGame(levelId, this)
             initialize(game, config)
+            window.decorView.post {
+                if (isFinishing || isDestroyed) return@post
+                val rotate = TextView(this).apply {
+                    text = "⤾"
+                    textSize = 27f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                    contentDescription = getString(R.string.play_orientation_title)
+                    background = CartoonUi.cartoonBox(this@AndroidLauncher, Color.rgb(35, 112, 174), Color.rgb(18, 70, 120), Color.rgb(120, 210, 255), 14, 3, 2)
+                    elevation = dp(8).toFloat()
+                    setOnClickListener { toggleOrientation() }
+                }
+                addContentView(rotate, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.TOP or Gravity.END).apply {
+                    topMargin = dp(10)
+                    marginEnd = dp(10)
+                })
+            }
         } catch (error: Throwable) {
             writeCrashLog(error)
             throw error
         }
     }
 
+    private fun dp(value: Int): Int = CartoonUi.dp(this, value)
+    private fun toggleOrientation() {
+        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val current = prefs.getString(MainActivity.KEY_PLAY_ORIENTATION, MainActivity.ORIENTATION_LANDSCAPE)
+        val next = if (current == MainActivity.ORIENTATION_PORTRAIT) MainActivity.ORIENTATION_LANDSCAPE else MainActivity.ORIENTATION_PORTRAIT
+        prefs.edit().putString(MainActivity.KEY_PLAY_ORIENTATION, next).apply()
+        requestedOrientation = if (next == MainActivity.ORIENTATION_PORTRAIT) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+    }
     private fun installCrashLogger() {
         val previous = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, error ->

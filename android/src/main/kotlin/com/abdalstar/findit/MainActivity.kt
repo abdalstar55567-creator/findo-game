@@ -6,7 +6,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
-import android.content.pm.ActivityInfo
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
@@ -27,7 +26,6 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        applySavedOrientation()
         renderLevelScreen()
     }
 
@@ -113,7 +111,6 @@ class MainActivity : Activity() {
                     ORIENTATION_LANDSCAPE
                 }
                 prefs.edit().putString(KEY_PLAY_ORIENTATION, chosen).apply()
-                applySavedOrientation()
                 if (chosen != current) {
                     Toast.makeText(this, R.string.orientation_saved, Toast.LENGTH_SHORT).show()
                 }
@@ -226,17 +223,7 @@ class MainActivity : Activity() {
             )
             setOnClickListener { showSettingsDialog() }
         }
-        val rotate = TextView(this).apply {
-            text = "⤾"
-            textSize = 27f
-            gravity = Gravity.CENTER
-            setTextColor(Color.WHITE)
-            contentDescription = getString(R.string.play_orientation_title)
-            background = CartoonUi.cartoonBox(this@MainActivity, Color.rgb(35, 112, 174), Color.rgb(18, 70, 120), Color.rgb(120, 210, 255), 14, 3, 2)
-            setOnClickListener { toggleOrientation() }
-        }
         header.addView(brand, LinearLayout.LayoutParams(0, dp(44), 1f))
-        header.addView(rotate, LinearLayout.LayoutParams(dp(42), dp(42)).apply { marginEnd = dp(8) })
         header.addView(settings, LinearLayout.LayoutParams(dp(44), dp(44)))
         root.addView(header)
 
@@ -353,17 +340,6 @@ class MainActivity : Activity() {
         setContentView(root)
     }
 
-    private fun applySavedOrientation() {
-        val value = getSharedPreferences(PREFS_NAME, MODE_PRIVATE).getString(KEY_PLAY_ORIENTATION, ORIENTATION_LANDSCAPE)
-        requestedOrientation = if (value == ORIENTATION_PORTRAIT) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-    }
-    private fun toggleOrientation() {
-        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val current = prefs.getString(KEY_PLAY_ORIENTATION, ORIENTATION_LANDSCAPE)
-        val next = if (current == ORIENTATION_PORTRAIT) ORIENTATION_LANDSCAPE else ORIENTATION_PORTRAIT
-        prefs.edit().putString(KEY_PLAY_ORIENTATION, next).apply()
-        applySavedOrientation()
-    }
     private fun dp(value: Int): Int = CartoonUi.dp(this, value)
 
     companion object {
