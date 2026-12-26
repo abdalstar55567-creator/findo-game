@@ -126,12 +126,12 @@ class MainActivity : Activity() {
         val details = try {
             reportFile.readText(Charsets.UTF_8).take(250_000)
         } catch (error: Throwable) {
-            "Unable to read crash report: ${error.message ?: error.javaClass.simpleName}"
+            getString(R.string.crash_report_read_error, error.message ?: error.javaClass.simpleName)
         }
 
         val arabic = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val reportView = TextView(this).apply {
-            text = details.ifBlank { "Crash report is empty." }
+            text = details.ifBlank { getString(R.string.crash_report_empty) }
             textSize = 12f
             setTextIsSelectable(true)
             setTextColor(Color.rgb(25, 35, 48))
@@ -145,28 +145,28 @@ class MainActivity : Activity() {
         }
 
         val dialog = android.app.AlertDialog.Builder(this)
-            .setTitle(if (arabic) "تقرير خطأ فايندو" else "Findo crash report")
+            .setTitle(R.string.crash_report_title)
             .setView(scroll)
-            .setPositiveButton(if (arabic) "نسخ التقرير بالكامل" else "Copy full report", null)
-            .setNegativeButton(if (arabic) "إغلاق" else "Close", null)
+            .setPositiveButton(R.string.copy_full_report, null)
+            .setNegativeButton(R.string.close, null)
             .create()
 
         dialog.setOnShowListener {
             dialog.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 try {
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                    clipboard.setPrimaryClip(ClipData.newPlainText("Findo crash report", details))
+                    clipboard.setPrimaryClip(ClipData.newPlainText(getString(R.string.crash_report_title), details))
                     reportFile.delete()
                     Toast.makeText(
                         this,
-                        if (arabic) "تم نسخ التقرير بالكامل" else "Crash report copied",
+                        getString(R.string.crash_report_copied),
                         Toast.LENGTH_LONG
                     ).show()
                     dialog.dismiss()
                 } catch (error: Throwable) {
                     Toast.makeText(
                         this,
-                        if (arabic) "تعذر نسخ التقرير: ${error.message}" else "Could not copy report: ${error.message}",
+                        getString(R.string.crash_report_copy_error, error.message ?: error.javaClass.simpleName),
                         Toast.LENGTH_LONG
                     ).show()
                 }
