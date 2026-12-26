@@ -55,4 +55,11 @@
     <string name="orientation_landscape">أفقي ثابت</string>
     <string name="orientation_portrait">عمودي ثابت</string>
     <string name="orientation_saved">تم حفظ الاتجاه وسيُطبّق عند فتح أي مرحلة.</string>
+    <string name="crash_report_title">تقرير خطأ فايندو</string>
+    <string name="copy_full_report">نسخ التقرير بالكامل</string>
+    <string name="close">إغلاق</string>
+    <string name="crash_report_empty">تقرير الخطأ فارغ.</string>
+    <string name="crash_report_read_error">تعذرت قراءة تقرير الخطأ: %1$s</string>
+    <string name="crash_report_copied">تم نسخ التقرير بنجاح</string>
+    <string name="crash_report_copy_error">تعذر نسخ التقرير: %1$s</string>
 </resources>
