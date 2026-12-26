@@ -43,4 +43,16 @@
     <string name="play_again">Play Again</string>
     <string name="back_to_levels">Levels</string>
     <string name="new_record">NEW BEST!</string>
+    <string name="chapter_landmarks">Landmarks</string>
+    <string name="chapter_movies">Movies</string>
+    <string name="chapter_books">Books</string>
+    <string name="chapter_games">Games</string>
+    <string name="level_11">Retro Castle</string>
+    <string name="level_12">Arcade City</string>
+    <string name="stage_coming_soon">Soon</string>
+    <string name="stage_coming_soon_msg">This adventure scene is coming in a future update! Play Stage 1 (Amusement Park) now.</string>
+    <string name="play_orientation_title">Gameplay Orientation</string>
+    <string name="orientation_landscape">Landscape (Horizontal)</string>
+    <string name="orientation_portrait">Portrait (Vertical)</string>
+    <string name="orientation_saved">Orientation saved! It applies whenever you open a stage.</string>
 </resources>

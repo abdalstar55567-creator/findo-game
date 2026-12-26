@@ -2,6 +2,7 @@ package com.abdalstar.findit
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.pm.ActivityInfo
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -28,6 +29,13 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
+        val orientation = prefs.getString(MainActivity.KEY_PLAY_ORIENTATION, MainActivity.ORIENTATION_LANDSCAPE)
+        requestedOrientation = if (orientation == MainActivity.ORIENTATION_PORTRAIT) {
+            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        } else {
+            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
         installCrashLogger()
         try {
             // Preserve any earlier report until the user copies it from MainActivity.
@@ -65,14 +73,14 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
     }
 
     override fun onLevelCompleted(levelId: Int, breakdown: ScoreBreakdown) {
-        val prefs = getSharedPreferences("findo_progress", Context.MODE_PRIVATE)
+        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
         val bestScore = prefs.getInt("best_score_$levelId", 0)
         val bestStars = prefs.getInt("best_stars_$levelId", 0)
         val currentUnlocked = prefs.getInt("unlocked_level", 1)
         val isNewRecord = breakdown.finalScore > bestScore
 
         val editor = prefs.edit()
-            .putInt("unlocked_level", maxOf(currentUnlocked, (levelId + 1).coerceAtMost(10)))
+            .putInt("unlocked_level", maxOf(currentUnlocked, (levelId + 1).coerceAtMost(WorldCatalog.totalStages)))
             .putInt("best_score_$levelId", maxOf(bestScore, breakdown.finalScore))
             .putInt("best_stars_$levelId", maxOf(bestStars, breakdown.stars))
         if (isNewRecord) {

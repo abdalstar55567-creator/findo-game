@@ -1,6 +1,5 @@
 package com.abdalstar.findit
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -10,39 +9,22 @@ import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.view.Gravity
-import android.view.MotionEvent
 import android.view.View
-import android.view.animation.OvershootInterpolator
-import android.widget.GridLayout
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 
-/** Findo level browser. Level progress is stored locally on this device. */
+/**
+ * Findo adventure hub featuring 4 themed chapters (Landmarks, Movies, Books, Classic Games),
+ * each with its own Candy Crush-style winding adventure map, plus fixed orientation settings.
+ */
 class MainActivity : Activity() {
 
-    private data class Level(
-        val id: Int,
-        val icon: String,
-        val titleRes: Int,
-        val difficultyRes: Int,
-        val color: Int,
-        val lipColor: Int
-    )
-
-    private val levels = listOf(
-        Level(1, "🎡", R.string.level_1, R.string.difficulty_easy, Color.rgb(255, 205, 75), Color.rgb(176, 122, 16)),
-        Level(2, "🏴‍☠️", R.string.level_2, R.string.difficulty_hard, Color.rgb(239, 111, 108), Color.rgb(148, 42, 42)),
-        Level(3, "🪄", R.string.level_3, R.string.difficulty_medium, Color.rgb(157, 130, 235), Color.rgb(86, 56, 160)),
-        Level(4, "🏺", R.string.level_4, R.string.difficulty_hard, Color.rgb(224, 151, 92), Color.rgb(146, 78, 28)),
-        Level(5, "🌊", R.string.level_5, R.string.difficulty_medium, Color.rgb(75, 177, 218), Color.rgb(28, 104, 148)),
-        Level(6, "🦕", R.string.level_6, R.string.difficulty_easy, Color.rgb(112, 194, 132), Color.rgb(42, 124, 66)),
-        Level(7, "🚀", R.string.level_7, R.string.difficulty_hard, Color.rgb(105, 145, 220), Color.rgb(42, 74, 144)),
-        Level(8, "🧸", R.string.level_8, R.string.difficulty_medium, Color.rgb(232, 153, 185), Color.rgb(154, 72, 108)),
-        Level(9, "🦁", R.string.level_9, R.string.difficulty_easy, Color.rgb(225, 174, 91), Color.rgb(148, 98, 24)),
-        Level(10, "🏚️", R.string.level_10, R.string.difficulty_hard, Color.rgb(143, 150, 170), Color.rgb(72, 78, 98))
-    )
+    private var selectedChapter: WorldChapter = WorldChapter.LANDMARKS
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -51,8 +33,99 @@ class MainActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        if (levels.isNotEmpty()) renderLevelScreen()
+        renderLevelScreen()
         showPreviousCrashIfAny()
+    }
+
+    private fun stageTitleRes(stageId: Int): Int = when (stageId) {
+        1 -> R.string.level_1
+        2 -> R.string.level_4
+        3 -> R.string.level_5
+        4 -> R.string.level_2
+        5 -> R.string.level_7
+        6 -> R.string.level_10
+        7 -> R.string.level_3
+        8 -> R.string.level_6
+        9 -> R.string.level_9
+        10 -> R.string.level_8
+        11 -> R.string.level_11
+        12 -> R.string.level_12
+        else -> R.string.level_1
+    }
+
+    private fun chapterTitleRes(chapter: WorldChapter): Int = when (chapter) {
+        WorldChapter.LANDMARKS -> R.string.chapter_landmarks
+        WorldChapter.MOVIES -> R.string.chapter_movies
+        WorldChapter.BOOKS -> R.string.chapter_books
+        WorldChapter.CLASSIC_GAMES -> R.string.chapter_games
+    }
+
+    private fun chapterTabColor(chapter: WorldChapter): Pair<Int, Int> = when (chapter) {
+        WorldChapter.LANDMARKS -> Color.rgb(42, 168, 228) to Color.rgb(18, 102, 152)
+        WorldChapter.MOVIES -> Color.rgb(138, 72, 214) to Color.rgb(78, 32, 136)
+        WorldChapter.BOOKS -> Color.rgb(46, 152, 114) to Color.rgb(20, 92, 66)
+        WorldChapter.CLASSIC_GAMES -> Color.rgb(232, 92, 112) to Color.rgb(154, 38, 56)
+    }
+
+    private fun showSettingsDialog() {
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val current = prefs.getString(KEY_PLAY_ORIENTATION, ORIENTATION_LANDSCAPE)
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(22), dp(14), dp(22), dp(6))
+        }
+
+        val orientLabel = TextView(this).apply {
+            text = getString(R.string.play_orientation_title)
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.rgb(24, 42, 72))
+        }
+        container.addView(orientLabel)
+
+        val radioGroup = RadioGroup(this).apply {
+            orientation = RadioGroup.VERTICAL
+            setPadding(0, dp(6), 0, dp(10))
+        }
+        val landscapeBtn = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = getString(R.string.orientation_landscape)
+            textSize = 14f
+        }
+        val portraitBtn = RadioButton(this).apply {
+            id = View.generateViewId()
+            text = getString(R.string.orientation_portrait)
+            textSize = 14f
+        }
+        radioGroup.addView(landscapeBtn)
+        radioGroup.addView(portraitBtn)
+        radioGroup.check(if (current == ORIENTATION_PORTRAIT) portraitBtn.id else landscapeBtn.id)
+        container.addView(radioGroup)
+
+        val langNote = TextView(this).apply {
+            text = getString(R.string.language_follows_system)
+            textSize = 12.5f
+            setTextColor(Color.rgb(92, 106, 126))
+            setPadding(0, dp(6), 0, 0)
+        }
+        container.addView(langNote)
+
+        android.app.AlertDialog.Builder(this)
+            .setTitle(R.string.settings)
+            .setView(container)
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                val chosen = if (radioGroup.checkedRadioButtonId == portraitBtn.id) {
+                    ORIENTATION_PORTRAIT
+                } else {
+                    ORIENTATION_LANDSCAPE
+                }
+                prefs.edit().putString(KEY_PLAY_ORIENTATION, chosen).apply()
+                if (chosen != current) {
+                    Toast.makeText(this, R.string.orientation_saved, Toast.LENGTH_SHORT).show()
+                }
+            }
+            .setNegativeButton(android.R.string.cancel, null)
+            .show()
     }
 
     private fun showPreviousCrashIfAny() {
@@ -60,7 +133,6 @@ class MainActivity : Activity() {
         if (!reportFile.isFile || isFinishing || isDestroyed) return
 
         val details = try {
-            // Read the complete report, with a safety limit for exceptionally large logs.
             reportFile.readText(Charsets.UTF_8).take(250_000)
         } catch (error: Throwable) {
             "Unable to read crash report: ${error.message ?: error.javaClass.simpleName}"
@@ -93,19 +165,18 @@ class MainActivity : Activity() {
                 try {
                     val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                     clipboard.setPrimaryClip(ClipData.newPlainText("Findo crash report", details))
-                    // Keep the report until the user has successfully copied it.
                     reportFile.delete()
-                    android.widget.Toast.makeText(
+                    Toast.makeText(
                         this,
                         if (arabic) "تم نسخ التقرير بالكامل" else "Crash report copied",
-                        android.widget.Toast.LENGTH_LONG
+                        Toast.LENGTH_LONG
                     ).show()
                     dialog.dismiss()
                 } catch (error: Throwable) {
-                    android.widget.Toast.makeText(
+                    Toast.makeText(
                         this,
                         if (arabic) "تعذر نسخ التقرير: ${error.message}" else "Could not copy report: ${error.message}",
-                        android.widget.Toast.LENGTH_LONG
+                        Toast.LENGTH_LONG
                     ).show()
                 }
             }
@@ -115,38 +186,39 @@ class MainActivity : Activity() {
 
     private fun renderLevelScreen() {
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val prefs = getSharedPreferences("findo_progress", MODE_PRIVATE)
-        val unlocked = prefs.getInt("unlocked_level", 1).coerceIn(1, levels.size)
+        val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+        val unlocked = prefs.getInt("unlocked_level", 1).coerceIn(1, WorldCatalog.totalStages)
 
         var totalStars = 0
         var totalScore = 0
-        levels.forEach { level ->
-            totalStars += prefs.getInt("best_stars_${level.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS)
-            totalScore += prefs.getInt("best_score_${level.id}", 0).coerceAtLeast(0)
+        WorldCatalog.stages.forEach { stage ->
+            totalStars += prefs.getInt("best_stars_${stage.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS)
+            totalScore += prefs.getInt("best_score_${stage.id}", 0).coerceAtLeast(0)
         }
-        val maxTotalStars = levels.size * ScoringSystem.MAX_STARS
+        val maxTotalStars = WorldCatalog.totalStages * ScoringSystem.MAX_STARS
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(18), dp(16), dp(18), dp(10))
+            setPadding(dp(14), dp(14), dp(14), dp(10))
             setBackgroundColor(Color.rgb(9, 24, 48))
             layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         }
 
+        // Top header bar: Brand + Settings button (contains Landscape / Portrait option)
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         val brand = TextView(this).apply {
             text = getString(R.string.app_title)
-            textSize = 30f
+            textSize = 28f
             setTextColor(Color.WHITE)
             typeface = Typeface.DEFAULT_BOLD
             setShadowLayer(4f, 0f, 3f, Color.rgb(4, 12, 26))
         }
         val settings = TextView(this).apply {
             text = "⚙"
-            textSize = 23f
+            textSize = 22f
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(255, 214, 78))
             background = CartoonUi.cartoonBox(
@@ -158,19 +230,13 @@ class MainActivity : Activity() {
                 lipDp = 3,
                 strokeDp = 2
             )
-            setOnClickListener {
-                android.app.AlertDialog.Builder(this@MainActivity)
-                    .setTitle(R.string.settings)
-                    .setMessage(R.string.language_follows_system)
-                    .setPositiveButton(android.R.string.ok, null)
-                    .show()
-            }
+            setOnClickListener { showSettingsDialog() }
         }
-        header.addView(brand, LinearLayout.LayoutParams(0, dp(48), 1f))
-        header.addView(settings, LinearLayout.LayoutParams(dp(46), dp(46)))
+        header.addView(brand, LinearLayout.LayoutParams(0, dp(44), 1f))
+        header.addView(settings, LinearLayout.LayoutParams(dp(44), dp(44)))
         root.addView(header)
 
-        // Chunky cartoon totals bar (total earned stars + total best score).
+        // Cartoon totals pills (stars & score)
         val summaryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -178,46 +244,46 @@ class MainActivity : Activity() {
         val starsSummary = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(10), dp(5), dp(12), dp(8))
+            setPadding(dp(10), dp(4), dp(12), dp(7))
             background = CartoonUi.cartoonBox(
                 this@MainActivity,
                 fillColor = Color.rgb(26, 52, 90),
                 lipColor = Color.rgb(12, 26, 48),
                 strokeColor = Color.rgb(255, 205, 75),
-                cornerDp = 18,
-                lipDp = 4,
+                cornerDp = 16,
+                lipDp = 3,
                 strokeDp = 2
             )
         }
         val summaryStarIcon = CartoonStarView(this).apply { filled = true }
         val summaryStarText = TextView(this).apply {
             text = getString(R.string.total_stars, totalStars, maxTotalStars)
-            textSize = 13.5f
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(255, 232, 92))
         }
-        starsSummary.addView(summaryStarIcon, LinearLayout.LayoutParams(dp(22), dp(22)).apply {
-            marginEnd = dp(6)
+        starsSummary.addView(summaryStarIcon, LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+            marginEnd = dp(5)
         })
         starsSummary.addView(summaryStarText, LinearLayout.LayoutParams(-2, -2))
 
         val scoreSummary = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(12), dp(6), dp(12), dp(9))
+            setPadding(dp(12), dp(5), dp(12), dp(8))
             background = CartoonUi.cartoonBox(
                 this@MainActivity,
                 fillColor = Color.rgb(26, 52, 90),
                 lipColor = Color.rgb(12, 26, 48),
                 strokeColor = Color.rgb(75, 198, 255),
-                cornerDp = 18,
-                lipDp = 4,
+                cornerDp = 16,
+                lipDp = 3,
                 strokeDp = 2
             )
         }
         val summaryScoreText = TextView(this).apply {
             text = getString(R.string.total_score, totalScore)
-            textSize = 13.5f
+            textSize = 13f
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.rgb(225, 245, 255))
         }
@@ -234,159 +300,128 @@ class MainActivity : Activity() {
             bottomMargin = dp(8)
         })
 
-        val heading = TextView(this).apply {
-            text = getString(R.string.choose_level)
-            textSize = 21f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
+        // 4 Chapter World Tabs (Landmarks / Movies / Books / Classic Games)
+        val tabsRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
         }
-        root.addView(heading, LinearLayout.LayoutParams(-1, dp(34)))
+        WorldChapter.values().forEachIndexed { idx, chapter ->
+            val active = chapter == selectedChapter
+            val chapterStages = WorldCatalog.stagesIn(chapter)
+            val chStars = chapterStages.sumOf { prefs.getInt("best_stars_${it.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS) }
+            val chMax = chapterStages.size * ScoringSystem.MAX_STARS
+            val (fill, lip) = chapterTabColor(chapter)
 
-        val subheading = TextView(this).apply {
-            text = getString(R.string.level_progress, unlocked, levels.size)
-            textSize = 13f
-            setTextColor(Color.rgb(190, 207, 229))
-            gravity = Gravity.CENTER
-        }
-        root.addView(subheading, LinearLayout.LayoutParams(-1, dp(24)))
-
-        val scroll = ScrollView(this).apply { isFillViewport = true }
-        val grid = GridLayout(this).apply {
-            columnCount = 2
-            alignmentMode = GridLayout.ALIGN_BOUNDS
-            useDefaultMargins = false
-            setPadding(0, dp(6), 0, dp(16))
-        }
-
-        levels.forEach { level ->
-            val isUnlocked = level.id <= unlocked
-            val bestStars = prefs.getInt("best_stars_${level.id}", 0).coerceIn(0, ScoringSystem.MAX_STARS)
-            val bestScore = prefs.getInt("best_score_${level.id}", 0).coerceAtLeast(0)
-            val card = createLevelCard(level, isUnlocked, bestStars, bestScore)
-            val params = GridLayout.LayoutParams().apply {
-                width = 0
-                height = dp(170)
-                columnSpec = GridLayout.spec(GridLayout.UNDEFINED, 1f)
-                setMargins(dp(5), dp(5), dp(5), dp(5))
+            val tab = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                setPadding(dp(4), dp(5), dp(4), dp(8))
+                alpha = if (active) 1f else 0.72f
+                background = CartoonUi.cartoonBox(
+                    this@MainActivity,
+                    fillColor = if (active) fill else Color.rgb(22, 42, 72),
+                    lipColor = if (active) lip else Color.rgb(12, 24, 44),
+                    strokeColor = if (active) Color.rgb(255, 232, 118) else Color.rgb(66, 92, 128),
+                    cornerDp = 14,
+                    lipDp = 3,
+                    strokeDp = if (active) 2 else 1,
+                    glossy = active
+                )
+                setOnClickListener {
+                    if (selectedChapter != chapter) {
+                        selectedChapter = chapter
+                        renderLevelScreen()
+                    }
+                }
             }
-            grid.addView(card, params)
-        }
+            val icon = TextView(this).apply {
+                text = chapter.icon
+                textSize = 18f
+                gravity = Gravity.CENTER
+            }
+            val title = TextView(this).apply {
+                text = getString(chapterTitleRes(chapter))
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(Color.WHITE)
+                gravity = Gravity.CENTER
+                maxLines = 1
+            }
+            val chStarText = TextView(this).apply {
+                text = "★ $chStars/$chMax"
+                textSize = 9.5f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(if (active) Color.rgb(255, 244, 148) else Color.rgb(190, 210, 235))
+                gravity = Gravity.CENTER
+            }
+            tab.addView(icon)
+            tab.addView(title)
+            tab.addView(chStarText)
 
-        scroll.addView(grid)
-        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+            tabsRow.addView(tab, LinearLayout.LayoutParams(0, -2, 1f).apply {
+                if (idx > 0) marginStart = dp(4)
+            })
+        }
+        root.addView(tabsRow, LinearLayout.LayoutParams(-1, -2).apply {
+            bottomMargin = dp(8)
+        })
+
+        // Scrollable Candy Crush-style adventure map for the selected chapter
+        val mapScroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = false
+            clipChildren = false
+            clipToPadding = false
+        }
+        val chapterStages = WorldCatalog.stagesIn(selectedChapter)
+        val mapView = AdventureMapView(
+            context = this,
+            chapter = selectedChapter,
+            stages = chapterStages,
+            unlockedLevel = unlocked,
+            bestStarsProvider = { id -> prefs.getInt("best_stars_$id", 0).coerceIn(0, ScoringSystem.MAX_STARS) },
+            bestScoreProvider = { id -> prefs.getInt("best_score_$id", 0).coerceAtLeast(0) },
+            stageTitleProvider = { id -> getString(stageTitleRes(id)) },
+            soonLabel = getString(R.string.stage_coming_soon),
+            onStageClick = { stage, isUnlocked ->
+                when {
+                    !stage.playable -> {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle(getString(stageTitleRes(stage.id)))
+                            .setMessage(R.string.stage_coming_soon_msg)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()
+                    }
+                    isUnlocked -> {
+                        startActivity(
+                            Intent(this@MainActivity, AndroidLauncher::class.java)
+                                .putExtra("LEVEL_ID", stage.id)
+                        )
+                    }
+                    else -> {
+                        android.app.AlertDialog.Builder(this@MainActivity)
+                            .setTitle(R.string.level_locked)
+                            .setMessage(R.string.complete_previous_level)
+                            .setPositiveButton(android.R.string.ok, null)
+                            .show()
+                    }
+                }
+            }
+        )
+        mapScroll.addView(mapView, LinearLayout.LayoutParams(-1, -2))
+        // Start scrolled near the bottom (Stage 1) just like Candy Crush!
+        mapScroll.post { mapScroll.fullScroll(View.FOCUS_DOWN) }
+
+        root.addView(mapScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
     }
 
-    @SuppressLint("ClickableViewAccessibility")
-    private fun createLevelCard(level: Level, unlocked: Boolean, bestStars: Int, bestScore: Int): View {
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(8), dp(9), dp(8), dp(12))
-            background = CartoonUi.cartoonBox(
-                this@MainActivity,
-                fillColor = if (unlocked) Color.rgb(24, 50, 84) else Color.rgb(18, 32, 52),
-                lipColor = if (unlocked) Color.rgb(12, 24, 44) else Color.rgb(10, 18, 32),
-                strokeColor = if (unlocked) level.color else Color.rgb(66, 82, 102),
-                cornerDp = 18,
-                lipDp = 5,
-                strokeDp = if (unlocked) 3 else 2,
-                glossy = unlocked
-            )
-            alpha = if (unlocked) 1f else 0.72f
-            setOnClickListener {
-                if (unlocked) {
-                    startActivity(
-                        Intent(this@MainActivity, AndroidLauncher::class.java)
-                            .putExtra("LEVEL_ID", level.id)
-                    )
-                } else {
-                    android.app.AlertDialog.Builder(this@MainActivity)
-                        .setTitle(R.string.level_locked)
-                        .setMessage(R.string.complete_previous_level)
-                        .setPositiveButton(android.R.string.ok, null)
-                        .show()
-                }
-            }
-            if (unlocked) {
-                setOnTouchListener { view, event ->
-                    when (event.action) {
-                        MotionEvent.ACTION_DOWN -> view.animate().scaleX(0.95f).scaleY(0.95f).setDuration(80).start()
-                        MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                            view.animate().scaleX(1f).scaleY(1f).setDuration(140)
-                                .setInterpolator(OvershootInterpolator(2.0f)).start()
-                        }
-                    }
-                    false
-                }
-            }
-        }
+    private fun dp(value: Int): Int = CartoonUi.dp(this, value)
 
-        val iconText = TextView(this).apply {
-            text = if (unlocked) level.icon else "${level.icon} 🔒"
-            textSize = 26f
-            gravity = Gravity.CENTER
-        }
-        val number = TextView(this).apply {
-            text = getString(R.string.level_number, level.id)
-            textSize = 11f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.rgb(190, 207, 229))
-            gravity = Gravity.CENTER
-        }
-        val title = TextView(this).apply {
-            text = getString(level.titleRes)
-            textSize = 15f
-            typeface = Typeface.DEFAULT_BOLD
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            maxLines = 2
-        }
-
-        card.addView(iconText, matchWrap())
-        card.addView(number, matchWrap())
-        card.addView(title, LinearLayout.LayoutParams(-1, 0, 1f))
-
-        if (unlocked) {
-            val starsRow = CartoonStarsRowView(this, sideSizeDp = 22, centerSizeDp = 27, showGlow = false)
-            starsRow.setStars(bestStars)
-            card.addView(starsRow, LinearLayout.LayoutParams(-2, -2).apply {
-                bottomMargin = dp(2)
-            })
-
-            val scoreBadge = TextView(this).apply {
-                text = if (bestScore > 0) getString(R.string.best_score_label, bestScore) else getString(R.string.not_played_yet)
-                textSize = 11f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(if (bestScore > 0) Color.rgb(255, 228, 86) else Color.WHITE)
-                gravity = Gravity.CENTER
-                setPadding(dp(10), dp(2), dp(10), dp(4))
-                background = CartoonUi.cartoonBox(
-                    this@MainActivity,
-                    fillColor = if (bestScore > 0) Color.rgb(14, 30, 54) else Color.rgb(46, 188, 98),
-                    lipColor = if (bestScore > 0) Color.rgb(8, 18, 34) else Color.rgb(20, 118, 56),
-                    strokeColor = if (bestScore > 0) level.color else Color.rgb(18, 66, 36),
-                    cornerDp = 10,
-                    lipDp = 2,
-                    strokeDp = 1,
-                    glossy = false
-                )
-            }
-            card.addView(scoreBadge, LinearLayout.LayoutParams(-2, -2))
-        } else {
-            val difficulty = TextView(this).apply {
-                text = getString(level.difficultyRes)
-                textSize = 12f
-                typeface = Typeface.DEFAULT_BOLD
-                setTextColor(level.color)
-                gravity = Gravity.CENTER
-            }
-            card.addView(difficulty, matchWrap())
-        }
-        return card
+    companion object {
+        const val PREFS_NAME = "findo_progress"
+        const val KEY_PLAY_ORIENTATION = "play_orientation"
+        const val ORIENTATION_LANDSCAPE = "landscape"
+        const val ORIENTATION_PORTRAIT = "portrait"
     }
-
-    private fun matchWrap() = LinearLayout.LayoutParams(-1, LinearLayout.LayoutParams.WRAP_CONTENT)
-    private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 }

@@ -43,4 +43,16 @@
     <string name="play_again">إعادة اللعب</string>
     <string name="back_to_levels">المراحل</string>
     <string name="new_record">رقم قياسي!</string>
+    <string name="chapter_landmarks">المعالم</string>
+    <string name="chapter_movies">الأفلام</string>
+    <string name="chapter_books">الكتب</string>
+    <string name="chapter_games">الألعاب</string>
+    <string name="level_11">قلعة الفارس</string>
+    <string name="level_12">مدينة الآركيد</string>
+    <string name="stage_coming_soon">قريبًا</string>
+    <string name="stage_coming_soon_msg">مشهد هذه المغامرة قادم في تحديث لاحق! يمكنك اللعب الآن في المرحلة 1 (مدينة الملاهي).</string>
+    <string name="play_orientation_title">اتجاه شاشة اللعب</string>
+    <string name="orientation_landscape">أفقي ثابت</string>
+    <string name="orientation_portrait">عمودي ثابت</string>
+    <string name="orientation_saved">تم حفظ الاتجاه وسيُطبّق عند فتح أي مرحلة.</string>
 </resources>

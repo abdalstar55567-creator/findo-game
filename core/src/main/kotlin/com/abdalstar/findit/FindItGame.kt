@@ -15,6 +15,7 @@ import com.badlogic.gdx.input.GestureDetector
 import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.math.Rectangle
 import com.badlogic.gdx.math.Vector2
+import com.badlogic.gdx.math.Vector3
 import com.badlogic.gdx.utils.viewport.FitViewport
 import kotlin.math.cos
 import kotlin.math.sin
@@ -24,7 +25,15 @@ interface GameEventListener {
     fun onExitRequested()
 }
 
-/** First playable Findo scene. Coordinates are in the 1920x1080 artwork space. */
+/**
+ * Playable Findo hidden-object scene.
+ *
+ * Features:
+ * - True 16:9 undistorted artwork (1920x1080) with Linear filtering.
+ * - Responsive fixed Landscape (1920x1080 HUD) and Portrait (1080x1920 HUD) layouts.
+ * - Bottom thumbnail icon tray (1x10 in landscape, 2x5 in portrait) instead of text words.
+ * - Cartoon HUD, animated stars, floating +100/-10/-50 popups, and confetti celebrations.
+ */
 class FindItGame(
     private val levelId: Int = 1,
     private val listener: GameEventListener? = null
@@ -34,9 +43,11 @@ class FindItGame(
         val id: String,
         val x: Float,
         val y: Float,
-        val radius: Float = 58f,
+        val radius: Float = 66f,
         var found: Boolean = false,
-        var foundAnim: Float = 0f
+        var foundAnim: Float = 0f,
+        var tilePulse: Float = 0f,
+        var iconTexture: Texture? = null
     )
 
     private data class ScorePopup(
@@ -75,20 +86,48 @@ class FindItGame(
         val duration: Float = 0.45f
     )
 
+    private companion object {
+        const val WORLD_W = 1920f
+        const val WORLD_H = 1080f
+    }
+
     private lateinit var batch: SpriteBatch
     private lateinit var shapes: ShapeRenderer
     private lateinit var font: BitmapFont
     private lateinit var glyphLayout: GlyphLayout
     private lateinit var scene: Texture
     private lateinit var camera: OrthographicCamera
-    private lateinit var viewport: FitViewport
     private lateinit var hudCamera: OrthographicCamera
     private lateinit var hudViewport: FitViewport
 
     private val targets = mutableListOf<Target>()
+    private val iconRects = mutableListOf<Rectangle>()
     private val popups = mutableListOf<ScorePopup>()
     private val particles = mutableListOf<Particle>()
     private val ripples = mutableListOf<TapRipple>()
+
+    // Dynamic layout state (updates on create & resize for Landscape / Portrait)
+    private var isPortrait = false
+    private var hudW = 1920f
+    private var hudH = 1080f
+    private var trayH = 124f
+    private var hudBarMinY = 972f
+
+    // Actual screen-pixel viewport for the distortion-free scene above the thumbnail tray
+    private var sceneVpX = 0
+    private var sceneVpY = 0
+    private var sceneVpW = 1920
+    private var sceneVpH = 956
+    private var minZoom = 0.42f
+    private var maxZoom = 1.0f
+
+    // Shared HUD bounds for drawing and hit testing
+    private val scorePillRect = Rectangle()
+    private val starsPillRect = Rectangle()
+    private val foundPillRect = Rectangle()
+    private val mistakePillRect = Rectangle()
+    private val hintBtnRect = Rectangle()
+    private val exitBtnRect = Rectangle()
 
     private var score = 0
     private var mistakes = 0
@@ -107,16 +146,6 @@ class FindItGame(
     private var hintTarget: Target? = null
     private var hintSeconds = 0f
     private var zoomStart = 1f
-    private var isArabic = false
-
-    // Shared HUD bounds for drawing and hit testing (1920x1080 HUD space).
-    private val hudBarMinY = 972f
-    private val scorePillRect = Rectangle(22f, 986f, 295f, 74f)
-    private val starsPillRect = Rectangle(335f, 986f, 224f, 74f)
-    private val foundPillRect = Rectangle(577f, 986f, 180f, 74f)
-    private val mistakePillRect = Rectangle(775f, 986f, 138f, 74f)
-    private val hintBtnRect = Rectangle(1432f, 986f, 256f, 74f)
-    private val exitBtnRect = Rectangle(1706f, 986f, 192f, 74f)
 
     // Cartoon color palette
     private val outlineDark = Color(0.08f, 0.14f, 0.25f, 1f)
@@ -125,11 +154,11 @@ class FindItGame(
     private val goldOutline = Color(0.32f, 0.18f, 0.04f, 1f)
     private val starEmptyFill = Color(0.20f, 0.30f, 0.45f, 1f)
     private val starEmptyLip = Color(0.13f, 0.20f, 0.32f, 1f)
-    private val creamFill = Color(1f, 0.96f, 0.86f, 1f)
-    private val navyPill = Color(0.09f, 0.20f, 0.36f, 1f)
-    private val navyPillLip = Color(0.05f, 0.11f, 0.21f, 1f)
+    private val creamFill = Color(1f, 0.97f, 0.89f, 1f)
+    private val creamLip = Color(0.86f, 0.77f, 0.60f, 1f)
+    private val navyPill = Color(0.09f, 0.20f, 0.36f, 0.95f)
+    private val navyPillLip = Color(0.05f, 0.11f, 0.21f, 0.95f)
     private val greenBright = Color(0.20f, 0.88f, 0.46f, 1f)
-    private val greenLip = Color(0.09f, 0.54f, 0.28f, 1f)
     private val coralBright = Color(1f, 0.34f, 0.38f, 1f)
     private val coralLip = Color(0.68f, 0.14f, 0.18f, 1f)
     private val purpleBright = Color(0.62f, 0.38f, 0.96f, 1f)
@@ -145,18 +174,8 @@ class FindItGame(
 
     override fun create() {
         try {
-            isArabic = java.util.Locale.getDefault().language == "ar"
             camera = OrthographicCamera()
-            viewport = FitViewport(1920f, 1080f, camera)
-            viewport.apply(true)
             hudCamera = OrthographicCamera()
-            hudViewport = FitViewport(1920f, 1080f, hudCamera)
-            hudViewport.apply(true)
-            hudCamera.position.set(960f, 540f, 0f)
-            hudCamera.update()
-            camera.position.set(960f, 540f, 0f)
-            camera.update()
-
             batch = SpriteBatch()
             shapes = ShapeRenderer()
             font = BitmapFont().apply {
@@ -164,8 +183,14 @@ class FindItGame(
                 region.texture.setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
             }
             glyphLayout = GlyphLayout()
-            scene = Texture(Gdx.files.internal("amusement_park.png"))
+
+            // Enable smooth Linear filtering for sharper zoom & clearer details.
+            scene = Texture(Gdx.files.internal("amusement_park.png")).apply {
+                setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+            }
+
             createTargets()
+            configureLayout(Gdx.graphics.width, Gdx.graphics.height, resetCamera = true)
 
             val gestures = GestureDetector(object : GestureDetector.GestureAdapter() {
                 override fun touchDown(x: Float, y: Float, pointer: Int, button: Int): Boolean {
@@ -179,8 +204,10 @@ class FindItGame(
                 }
 
                 override fun pan(x: Float, y: Float, deltaX: Float, deltaY: Float): Boolean {
-                    if (completed) return true
-                    camera.position.add(-deltaX * camera.zoom, deltaY * camera.zoom, 0f)
+                    if (completed || sceneVpW <= 0 || sceneVpH <= 0) return true
+                    val worldDx = -deltaX * (camera.viewportWidth * camera.zoom / sceneVpW.toFloat())
+                    val worldDy = deltaY * (camera.viewportHeight * camera.zoom / sceneVpH.toFloat())
+                    camera.position.add(worldDx, worldDy, 0f)
                     clampCamera()
                     camera.update()
                     return true
@@ -189,7 +216,7 @@ class FindItGame(
                 override fun zoom(initialDistance: Float, distance: Float): Boolean {
                     if (completed) return true
                     if (initialDistance > 0f) {
-                        camera.zoom = (zoomStart * initialDistance / distance).coerceIn(0.65f, 1.8f)
+                        camera.zoom = (zoomStart * initialDistance / distance).coerceIn(minZoom, maxZoom)
                         clampCamera()
                         camera.update()
                     }
@@ -204,6 +231,111 @@ class FindItGame(
         } catch (error: Throwable) {
             Gdx.app.error("Findo", "Game initialization failed", error)
             throw error
+        }
+    }
+
+    private fun configureLayout(width: Int, height: Int, resetCamera: Boolean) {
+        if (width <= 0 || height <= 0) return
+        isPortrait = height > width
+        if (isPortrait) {
+            hudW = 1080f
+            hudH = 1920f
+            trayH = 290f
+            hudBarMinY = 1790f
+
+            scorePillRect.set(16f, 1808f, 226f, 76f)
+            starsPillRect.set(254f, 1808f, 182f, 76f)
+            foundPillRect.set(448f, 1808f, 154f, 76f)
+            mistakePillRect.set(16f, 1718f, 136f, 66f)
+            hintBtnRect.set(622f, 1808f, 250f, 76f)
+            exitBtnRect.set(884f, 1808f, 180f, 76f)
+        } else {
+            hudW = 1920f
+            hudH = 1080f
+            trayH = 124f
+            hudBarMinY = 978f
+
+            scorePillRect.set(22f, 990f, 286f, 70f)
+            starsPillRect.set(324f, 990f, 218f, 70f)
+            foundPillRect.set(558f, 990f, 176f, 70f)
+            mistakePillRect.set(750f, 990f, 132f, 70f)
+            hintBtnRect.set(1446f, 990f, 250f, 70f)
+            exitBtnRect.set(1712f, 990f, 186f, 70f)
+        }
+
+        hudViewport = FitViewport(hudW, hudH, hudCamera)
+        hudViewport.update(width, height, true)
+        hudCamera.position.set(hudW * 0.5f, hudH * 0.5f, 0f)
+        hudCamera.update()
+
+        // Reserve the bottom thumbnail tray completely outside the scene viewport!
+        val trayFrac = trayH / hudH
+        val trayPx = (hudViewport.screenHeight * trayFrac).toInt()
+        sceneVpX = hudViewport.screenX
+        sceneVpY = hudViewport.screenY + trayPx
+        sceneVpW = hudViewport.screenWidth.coerceAtLeast(1)
+        sceneVpH = (hudViewport.screenHeight - trayPx).coerceAtLeast(1)
+
+        val sceneAspect = sceneVpW.toFloat() / sceneVpH.toFloat()
+        if (isPortrait) {
+            // Fill vertical height with crisp park artwork; swipe left/right to explore full width.
+            camera.viewportHeight = WORLD_H
+            camera.viewportWidth = WORLD_H * sceneAspect
+            minZoom = 0.42f
+            maxZoom = (WORLD_W / camera.viewportWidth).coerceAtLeast(1.0f)
+        } else {
+            // Fill full width edge-to-edge with zero distortion; all 10 targets stay visible at start.
+            camera.viewportWidth = WORLD_W
+            camera.viewportHeight = WORLD_W / sceneAspect
+            minZoom = 0.42f
+            maxZoom = 1.0f
+        }
+
+        if (resetCamera) {
+            camera.zoom = 1f
+            camera.position.set(WORLD_W * 0.5f, WORLD_H * 0.5f, 0f)
+            zoomStart = 1f
+        } else {
+            camera.zoom = camera.zoom.coerceIn(minZoom, maxZoom)
+        }
+        clampCamera()
+        camera.update()
+
+        layoutIconTiles()
+    }
+
+    private fun layoutIconTiles() {
+        iconRects.clear()
+        val count = targets.size
+        if (count == 0) return
+
+        if (isPortrait) {
+            val cols = 5
+            val rows = 2
+            val padX = 18f
+            val gapX = 14f
+            val padY = 18f
+            val gapY = 14f
+            val tileW = (hudW - padX * 2f - gapX * (cols - 1)) / cols
+            val tileH = (trayH - padY * 2f - gapY * (rows - 1)) / rows
+            for (i in 0 until count) {
+                val col = i % cols
+                val row = 1 - (i / cols) // Top row shows first 5 targets, bottom row shows next 5
+                val x = padX + col * (tileW + gapX)
+                val y = padY + row * (tileH + gapY)
+                iconRects += Rectangle(x, y, tileW, tileH)
+            }
+        } else {
+            val cols = count
+            val padX = 18f
+            val gapX = 12f
+            val padY = 12f
+            val tileW = (hudW - padX * 2f - gapX * (cols - 1)) / cols
+            val tileH = trayH - padY * 2f
+            for (i in 0 until cols) {
+                val x = padX + i * (tileW + gapX)
+                iconRects += Rectangle(x, padY, tileW, tileH)
+            }
         }
     }
 
@@ -228,9 +360,13 @@ class FindItGame(
             popups.clear()
             particles.clear()
             ripples.clear()
-            createTargets()
+            targets.forEach {
+                it.found = false
+                it.foundAnim = 0f
+                it.tilePulse = 0f
+            }
             camera.zoom = 1f
-            camera.position.set(960f, 540f, 0f)
+            camera.position.set(WORLD_W * 0.5f, WORLD_H * 0.5f, 0f)
             clampCamera()
             camera.update()
             zoomStart = 1f
@@ -238,18 +374,28 @@ class FindItGame(
     }
 
     private fun createTargets() {
+        disposeTargetIcons()
         targets.clear()
-        // Coordinates refer to the 1920x1080 artwork, before the bottom target tray is reserved.
-        targets += Target("lamp", 105f, 755f, 62f)
-        targets += Target("balloons", 405f, 690f, 68f)
-        targets += Target("ferris_star", 805f, 790f, 65f)
-        targets += Target("castle", 1260f, 800f, 75f)
-        targets += Target("popcorn", 1110f, 535f, 66f)
-        targets += Target("carousel_horse", 1650f, 525f, 66f)
-        targets += Target("duck", 405f, 210f, 55f)
-        targets += Target("bench", 970f, 315f, 75f)
-        targets += Target("ball", 1560f, 190f, 58f)
-        targets += Target("fire_hydrant", 1790f, 180f, 58f)
+        // Pixel-calibrated coordinates on the 1920x1080 amusement_park.png artwork (bottom-up Y).
+        targets += Target("lamp", 132f, 845f, 76f)
+        targets += Target("balloons", 412f, 688f, 88f)
+        targets += Target("ferris_star", 805f, 795f, 70f)
+        targets += Target("castle", 1265f, 810f, 98f)
+        targets += Target("popcorn", 1185f, 505f, 90f)
+        targets += Target("carousel_horse", 1550f, 488f, 84f)
+        targets += Target("duck", 365f, 186f, 68f)
+        targets += Target("bench", 990f, 286f, 104f)
+        targets += Target("ball", 1564f, 152f, 74f)
+        targets += Target("fire_hydrant", 1796f, 176f, 74f)
+
+        targets.forEach { target ->
+            val path = "icons/level1/${target.id}.png"
+            if (Gdx.files.internal(path).exists()) {
+                target.iconTexture = Texture(Gdx.files.internal(path)).apply {
+                    setFilter(Texture.TextureFilter.Linear, Texture.TextureFilter.Linear)
+                }
+            }
+        }
     }
 
     private fun handleTap(screenX: Float, screenY: Float) {
@@ -258,34 +404,51 @@ class FindItGame(
             return
         }
         val hudPoint = hudViewport.unproject(Vector2(screenX, screenY))
-        // The fixed bottom tray is informational and must not count as a wrong tap.
-        if (hudPoint.y < 150f) return
 
-        // Top HUD controls are anchored independently of zoom/pan.
-        if (hudPoint.y >= hudBarMinY) {
-            when {
-                exitBtnRect.contains(hudPoint.x, hudPoint.y) -> listener?.onExitRequested()
-                hintBtnRect.contains(hudPoint.x, hudPoint.y) -> showHint()
+        // Tapping a bottom thumbnail icon gives a gentle pulse with zero penalty.
+        if (hudPoint.y < trayH) {
+            iconRects.forEachIndexed { index, rect ->
+                if (rect.contains(hudPoint.x, hudPoint.y) && index < targets.size) {
+                    targets[index].tilePulse = 0.4f
+                }
             }
             return
         }
 
-        val point = viewport.unproject(Vector2(screenX, screenY))
-        val worldY = point.y
-        // The artwork is drawn above the 150px target tray.
-        val artworkY = ((worldY - 150f) * (1080f / 930f)).coerceIn(0f, 1080f)
+        // Top floating HUD buttons (exact hitboxes, never counted as mistakes).
+        if (exitBtnRect.contains(hudPoint.x, hudPoint.y)) {
+            listener?.onExitRequested()
+            return
+        }
+        if (hintBtnRect.contains(hudPoint.x, hudPoint.y)) {
+            showHint()
+            return
+        }
+        if (hudPoint.y >= hudBarMinY) return
+        if (isPortrait && mistakePillRect.contains(hudPoint.x, hudPoint.y)) return
 
-        val target = targets.firstOrNull { !it.found && Vector2.dst(point.x, artworkY, it.x, it.y) <= it.radius }
+        // Convert tap directly into true 1920x1080 artwork space using the scene viewport.
+        val wp3 = camera.unproject(
+            Vector3(screenX, screenY, 0f),
+            sceneVpX.toFloat(),
+            sceneVpY.toFloat(),
+            sceneVpW.toFloat(),
+            sceneVpH.toFloat()
+        )
+        val worldX = wp3.x
+        val worldY = wp3.y
+
+        val target = targets.firstOrNull { !it.found && Vector2.dst(worldX, worldY, it.x, it.y) <= it.radius }
         if (target != null) {
             target.found = true
             target.foundAnim = 0.001f
+            target.tilePulse = 0.5f
             score += ScoringSystem.TARGET_POINTS
             scorePulseAnim = 0.42f
-            val targetWorldY = artworkToWorldY(target.y)
             spawnPopup(
                 text = "+${ScoringSystem.TARGET_POINTS}",
                 x = target.x,
-                y = targetWorldY + 42f,
+                y = target.y + 48f,
                 bgColor = goldTop,
                 lipColor = goldDeep,
                 textColor = goldOutline,
@@ -293,7 +456,7 @@ class FindItGame(
                 isHudSpace = false,
                 duration = 1.15f
             )
-            spawnStarBurst(target.x, targetWorldY, isHudSpace = false, count = 14)
+            spawnStarBurst(target.x, target.y, isHudSpace = false, count = 14)
             if (hintTarget == target) {
                 hintTarget = null
                 hintSeconds = 0f
@@ -306,10 +469,10 @@ class FindItGame(
             appliedMistakePenalty += deducted
             scorePenaltyAnim = 0.36f
             checkProjectedStarChange()
-            ripples += TapRipple(point.x, worldY)
+            ripples += TapRipple(worldX, worldY)
             spawnPopup(
                 text = "-${ScoringSystem.MISTAKE_PENALTY}",
-                x = point.x,
+                x = worldX,
                 y = worldY + 34f,
                 bgColor = coralBright,
                 lipColor = coralLip,
@@ -332,16 +495,17 @@ class FindItGame(
         checkProjectedStarChange()
 
         hintTarget = next
-        hintSeconds = 2.8f
-        camera.position.set(next.x, artworkToWorldY(next.y), 0f)
-        camera.zoom = 0.8f
+        hintSeconds = 3.0f
+        next.tilePulse = 0.6f
+        camera.position.set(next.x, next.y, 0f)
+        camera.zoom = (if (isPortrait) 0.72f else 0.75f).coerceIn(minZoom, maxZoom)
         clampCamera()
         camera.update()
 
         spawnPopup(
             text = "-${ScoringSystem.HINT_PENALTY}",
             x = hintBtnRect.x + hintBtnRect.width * 0.5f,
-            y = hintBtnRect.y - 34f,
+            y = hintBtnRect.y - 42f,
             bgColor = purpleBright,
             lipColor = purpleLip,
             textColor = Color.WHITE,
@@ -376,16 +540,14 @@ class FindItGame(
         lastProjectedStars = breakdown.stars
         starChangeAnim = 0.8f
 
-        // Launch a big celebratory burst of cartoon stars & confetti across the HUD.
         spawnConfettiBurst(64)
         camera.zoom = 1f
-        camera.position.set(960f, 540f, 0f)
+        camera.position.set(WORLD_W * 0.5f, WORLD_H * 0.5f, 0f)
+        clampCamera()
         camera.update()
 
         listener?.onLevelCompleted(levelId, breakdown)
     }
-
-    private fun artworkToWorldY(artworkY: Float): Float = 150f + artworkY * (930f / 1080f)
 
     private fun spawnPopup(
         text: String,
@@ -398,10 +560,12 @@ class FindItGame(
         isHudSpace: Boolean,
         duration: Float
     ) {
+        val maxX = if (isHudSpace) hudW - 90f else WORLD_W - 90f
+        val maxY = if (isHudSpace) hudH - 90f else WORLD_H - 90f
         popups += ScorePopup(
             text = text,
-            x = x.coerceIn(90f, 1830f),
-            y = y.coerceIn(200f, 990f),
+            x = x.coerceIn(90f, maxX),
+            y = y.coerceIn(90f, maxY),
             bgColor = bgColor,
             lipColor = lipColor,
             textColor = textColor,
@@ -435,8 +599,8 @@ class FindItGame(
 
     private fun spawnConfettiBurst(count: Int) {
         for (i in 0 until count) {
-            val startX = MathUtils.random(120f, 1800f)
-            val startY = MathUtils.random(820f, 1140f)
+            val startX = MathUtils.random(hudW * 0.06f, hudW * 0.94f)
+            val startY = MathUtils.random(hudH * 0.72f, hudH * 1.05f)
             particles += Particle(
                 x = startX,
                 y = startY,
@@ -455,10 +619,10 @@ class FindItGame(
     }
 
     private fun clampCamera() {
-        val halfW = 960f * camera.zoom
-        val halfH = 540f * camera.zoom
-        camera.position.x = if (halfW * 2f >= 1920f) 960f else camera.position.x.coerceIn(halfW, 1920f - halfW)
-        camera.position.y = if (halfH * 2f >= 1080f) 540f else camera.position.y.coerceIn(halfH, 1080f - halfH)
+        val halfW = camera.viewportWidth * 0.5f * camera.zoom
+        val halfH = camera.viewportHeight * 0.5f * camera.zoom
+        camera.position.x = if (halfW * 2f >= WORLD_W) WORLD_W * 0.5f else camera.position.x.coerceIn(halfW, WORLD_W - halfW)
+        camera.position.y = if (halfH * 2f >= WORLD_H) WORLD_H * 0.5f else camera.position.y.coerceIn(halfH, WORLD_H - halfH)
     }
 
     private fun updateAnimations(delta: Float) {
@@ -475,6 +639,9 @@ class FindItGame(
         targets.forEach { target ->
             if (target.found && target.foundAnim < 1f) {
                 target.foundAnim = (target.foundAnim + delta * 2.4f).coerceAtMost(1f)
+            }
+            if (target.tilePulse > 0f) {
+                target.tilePulse = (target.tilePulse - delta).coerceAtLeast(0f)
             }
         }
 
@@ -515,34 +682,40 @@ class FindItGame(
         val delta = Gdx.graphics.deltaTime.coerceAtMost(0.05f)
         updateAnimations(delta)
 
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
+        Gdx.gl.glViewport(0, 0, Gdx.graphics.width, Gdx.graphics.height)
         Gdx.gl.glClearColor(0.035f, 0.075f, 0.13f, 1f)
         Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT)
 
-        // 1) World scene layer (artwork above the 150px bottom tray).
-        viewport.apply()
+        // 1) Distortion-free scene layer clipped cleanly above the bottom icon tray.
+        Gdx.gl.glViewport(sceneVpX, sceneVpY, sceneVpW, sceneVpH)
+        Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST)
+        Gdx.gl.glScissor(sceneVpX, sceneVpY, sceneVpW, sceneVpH)
+
         camera.update()
         batch.projectionMatrix = camera.combined
         batch.begin()
-        batch.draw(scene, 0f, 150f, 1920f, 930f)
+        batch.draw(scene, 0f, 0f, WORLD_W, WORLD_H)
         batch.end()
 
         enableBlend()
         shapes.projectionMatrix = camera.combined
-
-        // Found circular markers (kept thick & circular per v0.7.4, enhanced with cartoon pop).
         renderFoundMarkersAndHint()
         renderWrongTapRipples()
         renderParticles(isHudSpace = false)
         renderPopups(isHudSpace = false)
 
-        // 2) Fixed HUD layer, independent from zoom and panning.
+        Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST)
+
+        // 2) Fixed HUD & Thumbnail Icon Tray layer (independent of zoom and pan).
         hudViewport.apply()
         hudCamera.update()
         batch.projectionMatrix = hudCamera.combined
         shapes.projectionMatrix = hudCamera.combined
 
+        enableBlend()
+        renderBottomIconTray()
         renderTopCartoonHud()
-        renderBottomTargetTray()
         if (completed) {
             renderCompletionSunburst()
         }
@@ -553,37 +726,32 @@ class FindItGame(
     private fun renderFoundMarkersAndHint() {
         shapes.begin(ShapeRenderer.ShapeType.Line)
         targets.filter { it.found }.forEach { target ->
-            val y = artworkToWorldY(target.y)
             val scale = if (target.foundAnim < 1f) bounceScale(target.foundAnim) else 1f
             val r = target.radius * scale
-            // Dark cartoon outer ring for crisp contrast against bright park art.
             shapes.color = Color(0.04f, 0.25f, 0.12f, 0.9f)
             for (offset in 0..2) {
-                shapes.circle(target.x, y, r + 9f + offset * 1.8f, 48)
+                shapes.circle(target.x, target.y, r + 9f + offset * 1.8f, 48)
             }
             // Thick bright green circular marker (never a triangle).
             shapes.color = Color(0.16f, 1f, 0.44f, 1f)
             for (offset in 0..4) {
-                shapes.circle(target.x, y, r + offset * 2.1f, 48)
+                shapes.circle(target.x, target.y, r + offset * 2.1f, 48)
             }
         }
         hintTarget?.let { target ->
-            val y = artworkToWorldY(target.y)
             val pulse = 1f + sin(elapsedTime * 7f) * 0.08f
             shapes.color = Color(1f, 0.88f, 0.18f, 0.95f)
             for (offset in 0..3) {
-                shapes.circle(target.x, y, (target.radius + 14f) * pulse + offset * 2.5f, 48)
+                shapes.circle(target.x, target.y, (target.radius + 14f) * pulse + offset * 2.5f, 48)
             }
         }
         shapes.end()
 
-        // Cute tiny white/gold twinkle stars around found markers
         shapes.begin(ShapeRenderer.ShapeType.Filled)
         targets.filter { it.found }.forEach { target ->
-            val y = artworkToWorldY(target.y)
             val r = target.radius + 12f
             val twinkle = 0.7f + 0.3f * sin(elapsedTime * 4.5f + target.x * 0.05f)
-            drawCartoonStar(target.x + r * 0.72f, y + r * 0.72f, 11f * twinkle, goldTop, goldOutline, outlineScale = 1.28f)
+            drawCartoonStar(target.x + r * 0.72f, target.y + r * 0.72f, 11f * twinkle, goldTop, goldOutline, outlineScale = 1.28f)
         }
         shapes.end()
     }
@@ -604,36 +772,118 @@ class FindItGame(
         shapes.end()
     }
 
+    private fun renderBottomIconTray() {
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        // Rich dark-navy comic bar backdrop with golden top accent border
+        shapes.color = Color(0.04f, 0.10f, 0.20f, 0.98f)
+        shapes.rect(0f, 0f, hudW, trayH)
+        shapes.color = Color(1f, 0.80f, 0.22f, 1f)
+        shapes.rect(0f, trayH - 4f, hudW, 4f)
+
+        targets.forEachIndexed { index, target ->
+            val rect = iconRects.getOrNull(index) ?: return@forEachIndexed
+            val isHinted = hintTarget == target
+            val pulseScale = if (target.tilePulse > 0f) {
+                1f + sin((target.tilePulse / 0.5f).coerceIn(0f, 1f) * MathUtils.PI) * 0.10f
+            } else if (isHinted) {
+                1f + sin(elapsedTime * 7f) * 0.045f
+            } else {
+                1f
+            }
+            val cx = rect.x + rect.width * 0.5f
+            val cy = rect.y + rect.height * 0.5f
+            val w = rect.width * pulseScale
+            val h = rect.height * pulseScale
+            val fill = when {
+                target.found -> Color(0.84f, 0.96f, 0.88f, 1f)
+                isHinted -> Color(1f, 0.95f, 0.65f, 1f)
+                else -> creamFill
+            }
+            val lip = when {
+                target.found -> Color(0.45f, 0.78f, 0.58f, 1f)
+                isHinted -> Color(0.92f, 0.68f, 0.12f, 1f)
+                else -> creamLip
+            }
+            val border = when {
+                target.found -> greenBright
+                isHinted -> goldTop
+                else -> Color(0.28f, 0.44f, 0.68f, 1f)
+            }
+            drawCartoonPill(
+                x = cx - w * 0.5f,
+                y = cy - h * 0.5f + 2f,
+                w = w,
+                h = h - 4f,
+                r = 18f,
+                fill = fill,
+                lip = lip,
+                outline = border,
+                highlightAlpha = 0.28f,
+                lipOffset = 4f,
+                borderThickness = 3f
+            )
+        }
+        shapes.end()
+
+        // Draw isolated thumbnail icons centered inside each rounded tile
+        batch.begin()
+        targets.forEachIndexed { index, target ->
+            val rect = iconRects.getOrNull(index) ?: return@forEachIndexed
+            val tex = target.iconTexture ?: return@forEachIndexed
+            val pulseScale = if (target.tilePulse > 0f) {
+                1f + sin((target.tilePulse / 0.5f).coerceIn(0f, 1f) * MathUtils.PI) * 0.10f
+            } else {
+                1f
+            }
+            val maxIconSize = minOf(rect.width, rect.height) * 0.84f * pulseScale
+            val cx = rect.x + rect.width * 0.5f
+            val cy = rect.y + rect.height * 0.5f + 2f
+            batch.setColor(1f, 1f, 1f, if (target.found) 0.48f else 1f)
+            batch.draw(tex, cx - maxIconSize * 0.5f, cy - maxIconSize * 0.5f, maxIconSize, maxIconSize)
+        }
+        batch.setColor(1f, 1f, 1f, 1f)
+        batch.end()
+
+        // Draw crisp cartoon green checkmark badges on top of found thumbnail tiles
+        shapes.begin(ShapeRenderer.ShapeType.Filled)
+        targets.forEachIndexed { index, target ->
+            if (!target.found) return@forEachIndexed
+            val rect = iconRects.getOrNull(index) ?: return@forEachIndexed
+            val badgeR = minOf(rect.width, rect.height) * 0.20f
+            val bx = rect.x + rect.width - badgeR * 0.8f
+            val by = rect.y + rect.height - badgeR * 0.72f
+            shapes.color = outlineDark
+            shapes.circle(bx, by, badgeR + 3f, 20)
+            shapes.color = greenBright
+            shapes.circle(bx, by, badgeR, 20)
+            shapes.color = Color.WHITE
+            drawCheckmark(bx, by - 1f, badgeR * 0.55f, (badgeR * 0.28f).coerceAtLeast(3f))
+        }
+        shapes.end()
+    }
+
     private fun renderTopCartoonHud() {
         val found = targets.count { it.found }
         val projected = ScoringSystem.projectedStars(mistakes, hintsUsed, targets.size)
+        val starRadiusBase = if (isPortrait) 19f else 22f
+        val starSpacing = if (isPortrait) 48f else 56f
 
-        // Subtle dark gradient-like top scrim so cartoon pills pop cleanly against sky/castle.
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = Color(0.03f, 0.08f, 0.16f, 0.42f)
-        shapes.rect(0f, hudBarMinY, 1920f, 108f)
 
-        // 1) Score Pill (bounces gold on +100, shakes red on -10 / -50)
-        val scoreShakeX = if (scorePenaltyAnim > 0f) sin(elapsedTime * 62f) * (scorePenaltyAnim / 0.4f) * 10f else 0f
+        // 1) Score Pill
+        val scoreShakeX = if (scorePenaltyAnim > 0f) sin(elapsedTime * 62f) * (scorePenaltyAnim / 0.4f) * 9f else 0f
         val scoreScale = if (scorePulseAnim > 0f) 1f + sin((scorePulseAnim / 0.42f).coerceIn(0f, 1f) * MathUtils.PI) * 0.14f else 1f
-        val scoreBg = if (scorePenaltyAnim > 0f) Color(0.55f, 0.12f, 0.18f, 1f) else navyPill
+        val scoreBg = if (scorePenaltyAnim > 0f) Color(0.55f, 0.12f, 0.18f, 0.96f) else navyPill
         val scoreBorder = when {
             scorePenaltyAnim > 0f -> coralBright
             scorePulseAnim > 0f -> goldTop
             else -> Color(1f, 0.80f, 0.22f, 1f)
         }
-        drawScaledPill(
-            scorePillRect,
-            scoreScale,
-            scoreShakeX,
-            scoreBg,
-            navyPillLip,
-            scoreBorder
-        )
+        drawScaledPill(scorePillRect, scoreScale, scoreShakeX, scoreBg, navyPillLip, scoreBorder)
         drawCartoonStar(
-            cx = scorePillRect.x + 48f + scoreShakeX,
-            cy = scorePillRect.y + scorePillRect.height * 0.5f + 2f,
-            outerRadius = 24f * scoreScale,
+            cx = scorePillRect.x + (if (isPortrait) 40f else 46f) + scoreShakeX,
+            cy = scorePillRect.y + scorePillRect.height * 0.5f + 1f,
+            outerRadius = (if (isPortrait) 20f else 23f) * scoreScale,
             fill = goldTop,
             outline = goldOutline,
             outlineScale = 1.24f
@@ -642,14 +892,14 @@ class FindItGame(
         // 2) Live 3 Cartoon Stars Bar
         drawCartoonPill(
             starsPillRect.x, starsPillRect.y, starsPillRect.width, starsPillRect.height,
-            28f, navyPill, navyPillLip, Color(0.32f, 0.56f, 0.86f, 1f), highlightAlpha = 0.14f
+            26f, navyPill, navyPillLip, Color(0.32f, 0.56f, 0.86f, 1f), highlightAlpha = 0.14f
         )
         val starAnimScale = if (starChangeAnim > 0f) 1f + sin((starChangeAnim / 0.55f).coerceIn(0f, 1f) * MathUtils.PI) * 0.22f else 1f
         for (i in 0 until ScoringSystem.MAX_STARS) {
             val isCenter = i == 1
-            val cx = starsPillRect.x + 52f + i * 60f
-            val cy = starsPillRect.y + starsPillRect.height * 0.5f + if (isCenter) 5f else -1f
-            val radius = (if (isCenter) 25f else 21f) * (if (i == projected) starAnimScale else 1f)
+            val cx = starsPillRect.x + starsPillRect.width * 0.5f + (i - 1) * starSpacing
+            val cy = starsPillRect.y + starsPillRect.height * 0.5f + if (isCenter) 4f else -1f
+            val radius = (if (isCenter) starRadiusBase + 4f else starRadiusBase) * (if (i == projected) starAnimScale else 1f)
             val earned = i < projected
             drawCartoonStar(
                 cx = cx,
@@ -663,153 +913,102 @@ class FindItGame(
             )
         }
 
-        // 3) Found Counter Pill (green circle + drawn checkmark)
+        // 3) Found Counter Pill
         drawCartoonPill(
             foundPillRect.x, foundPillRect.y, foundPillRect.width, foundPillRect.height,
-            28f, navyPill, navyPillLip, greenBright, highlightAlpha = 0.12f
+            26f, navyPill, navyPillLip, greenBright, highlightAlpha = 0.12f
         )
+        val fIconR = if (isPortrait) 17f else 20f
+        val fIconX = foundPillRect.x + (if (isPortrait) 34f else 40f)
+        val fIconY = foundPillRect.y + foundPillRect.height * 0.5f + 1f
         shapes.color = outlineDark
-        shapes.circle(foundPillRect.x + 42f, foundPillRect.y + 39f, 22f, 24)
+        shapes.circle(fIconX, fIconY, fIconR + 3f, 24)
         shapes.color = greenBright
-        shapes.circle(foundPillRect.x + 42f, foundPillRect.y + 39f, 18f, 24)
+        shapes.circle(fIconX, fIconY, fIconR, 24)
         shapes.color = Color.WHITE
-        drawCheckmark(foundPillRect.x + 42f, foundPillRect.y + 38f, 10f, 5f)
+        drawCheckmark(fIconX, fIconY - 1f, fIconR * 0.55f, 4.5f)
 
-        // 4) Mistakes Counter Pill (coral circle + drawn X)
-        drawCartoonPill(
-            mistakePillRect.x, mistakePillRect.y, mistakePillRect.width, mistakePillRect.height,
-            28f, navyPill, navyPillLip, if (mistakes > 0) coralBright else Color(0.36f, 0.48f, 0.64f, 1f), highlightAlpha = 0.12f
-        )
-        shapes.color = outlineDark
-        shapes.circle(mistakePillRect.x + 40f, mistakePillRect.y + 39f, 21f, 24)
-        shapes.color = if (mistakes > 0) coralBright else Color(0.36f, 0.48f, 0.64f, 1f)
-        shapes.circle(mistakePillRect.x + 40f, mistakePillRect.y + 39f, 17f, 24)
-        shapes.color = Color.WHITE
-        drawCross(mistakePillRect.x + 40f, mistakePillRect.y + 39f, 8f, 4.5f)
+        // 4) Mistakes Counter Pill (always shown in landscape; shown when > 0 in portrait for cleaner view)
+        if (!isPortrait || mistakes > 0) {
+            drawCartoonPill(
+                mistakePillRect.x, mistakePillRect.y, mistakePillRect.width, mistakePillRect.height,
+                24f, navyPill, navyPillLip, if (mistakes > 0) coralBright else Color(0.36f, 0.48f, 0.64f, 1f), highlightAlpha = 0.12f
+            )
+            val mIconR = if (isPortrait) 16f else 19f
+            val mIconX = mistakePillRect.x + (if (isPortrait) 34f else 38f)
+            val mIconY = mistakePillRect.y + mistakePillRect.height * 0.5f + 1f
+            shapes.color = outlineDark
+            shapes.circle(mIconX, mIconY, mIconR + 3f, 24)
+            shapes.color = if (mistakes > 0) coralBright else Color(0.36f, 0.48f, 0.64f, 1f)
+            shapes.circle(mIconX, mIconY, mIconR, 24)
+            shapes.color = Color.WHITE
+            drawCross(mIconX, mIconY, mIconR * 0.45f, 4.2f)
+        }
 
-        // 5) Chunky 3D Cartoon HINT (-50) Button
-        val hintPress = if (hintBtnAnim > 0f) sin(hintBtnAnim / 0.32f * MathUtils.PI) * 5f else 0f
+        // 5) HINT (-50) Button
+        val hintPress = if (hintBtnAnim > 0f) sin((hintBtnAnim / 0.32f).coerceIn(0f, 1f) * MathUtils.PI) * 5f else 0f
         drawCartoonPill(
             hintBtnRect.x, hintBtnRect.y - hintPress, hintBtnRect.width, hintBtnRect.height,
-            26f, Color(1f, 0.78f, 0.16f, 1f), Color(0.76f, 0.45f, 0.04f, 1f), outlineDark, highlightAlpha = 0.28f
+            24f, Color(1f, 0.78f, 0.16f, 1f), Color(0.76f, 0.45f, 0.04f, 1f), outlineDark, highlightAlpha = 0.28f
         )
-        // Drawn lightbulb icon inside Hint button
-        drawLightbulbIcon(hintBtnRect.x + 44f, hintBtnRect.y + 38f - hintPress)
+        drawLightbulbIcon(hintBtnRect.x + 42f, hintBtnRect.y + hintBtnRect.height * 0.5f - hintPress)
 
-        // 6) Chunky 3D Cartoon EXIT Button
+        // 6) EXIT Button
         drawCartoonPill(
             exitBtnRect.x, exitBtnRect.y, exitBtnRect.width, exitBtnRect.height,
-            26f, coralBright, coralLip, outlineDark, highlightAlpha = 0.22f
+            24f, coralBright, coralLip, outlineDark, highlightAlpha = 0.22f
         )
+        val exitIconX = exitBtnRect.x + (if (isPortrait) 38f else 42f)
+        val exitIconY = exitBtnRect.y + exitBtnRect.height * 0.5f + 1f
         shapes.color = outlineDark
-        drawCross(exitBtnRect.x + 44f, exitBtnRect.y + 39f, 12f, 8f)
+        drawCross(exitIconX, exitIconY, 11f, 7.5f)
         shapes.color = Color.WHITE
-        drawCross(exitBtnRect.x + 44f, exitBtnRect.y + 39f, 11f, 4.5f)
+        drawCross(exitIconX, exitIconY, 10f, 4.2f)
         shapes.end()
 
-        // Bold cartoon-outlined numbers & ASCII labels on top of pills/buttons
         batch.begin()
         drawOutlinedText(
             text = "$score",
-            centerX = scorePillRect.x + 178f + scoreShakeX,
-            centerY = scorePillRect.y + 40f,
-            scale = 2.65f * scoreScale,
+            centerX = scorePillRect.x + scorePillRect.width * 0.60f + scoreShakeX,
+            centerY = scorePillRect.y + scorePillRect.height * 0.52f,
+            scale = (if (isPortrait) 2.25f else 2.55f) * scoreScale,
             fill = if (scorePenaltyAnim > 0f) Color(1f, 0.85f, 0.85f, 1f) else goldTop,
             outline = outlineDark
         )
         drawOutlinedText(
             text = "$found/${targets.size}",
-            centerX = foundPillRect.x + 116f,
-            centerY = foundPillRect.y + 40f,
-            scale = 2.25f,
+            centerX = foundPillRect.x + foundPillRect.width * 0.63f,
+            centerY = foundPillRect.y + foundPillRect.height * 0.52f,
+            scale = if (isPortrait) 1.9f else 2.15f,
             fill = Color.WHITE,
             outline = outlineDark
         )
-        drawOutlinedText(
-            text = "$mistakes",
-            centerX = mistakePillRect.x + 95f,
-            centerY = mistakePillRect.y + 40f,
-            scale = 2.25f,
-            fill = if (mistakes > 0) Color(1f, 0.72f, 0.74f, 1f) else Color.WHITE,
-            outline = outlineDark
-        )
+        if (!isPortrait || mistakes > 0) {
+            drawOutlinedText(
+                text = "$mistakes",
+                centerX = mistakePillRect.x + mistakePillRect.width * 0.67f,
+                centerY = mistakePillRect.y + mistakePillRect.height * 0.52f,
+                scale = if (isPortrait) 1.95f else 2.15f,
+                fill = if (mistakes > 0) Color(1f, 0.72f, 0.74f, 1f) else Color.WHITE,
+                outline = outlineDark
+            )
+        }
         drawOutlinedText(
             text = "HINT -${ScoringSystem.HINT_PENALTY}",
-            centerX = hintBtnRect.x + 154f,
-            centerY = hintBtnRect.y + 40f - hintPress,
-            scale = 1.95f,
+            centerX = hintBtnRect.x + hintBtnRect.width * 0.61f,
+            centerY = hintBtnRect.y + hintBtnRect.height * 0.52f - hintPress,
+            scale = if (isPortrait) 1.8f else 1.9f,
             fill = Color.WHITE,
             outline = goldOutline
         )
         drawOutlinedText(
             text = "EXIT",
-            centerX = exitBtnRect.x + 122f,
-            centerY = exitBtnRect.y + 40f,
-            scale = 2.0f,
+            centerX = exitBtnRect.x + exitBtnRect.width * 0.64f,
+            centerY = exitBtnRect.y + exitBtnRect.height * 0.52f,
+            scale = if (isPortrait) 1.8f else 1.95f,
             fill = Color.WHITE,
             outline = coralLip
         )
-        batch.end()
-    }
-
-    private fun renderBottomTargetTray() {
-        shapes.begin(ShapeRenderer.ShapeType.Filled)
-        shapes.color = Color(0.03f, 0.08f, 0.16f, 1f)
-        shapes.rect(0f, 0f, 1920f, 150f)
-        shapes.color = Color(0.28f, 0.48f, 0.72f, 1f)
-        shapes.rect(0f, 146f, 1920f, 4f)
-
-        val cols = 5
-        val cellW = 368f
-        val cellH = 60f
-        val startX = 18f
-        val startY = 12f
-        targets.forEachIndexed { index, target ->
-            val col = index % cols
-            val row = index / cols
-            val x = startX + col * 380f
-            val y = startY + row * 66f
-            drawCartoonPill(
-                x = x,
-                y = y,
-                w = cellW,
-                h = cellH,
-                r = 16f,
-                fill = if (target.found) Color(0.09f, 0.34f, 0.22f, 1f) else Color(0.11f, 0.19f, 0.31f, 1f),
-                lip = if (target.found) Color(0.04f, 0.18f, 0.12f, 1f) else Color(0.06f, 0.11f, 0.19f, 1f),
-                outline = if (target.found) greenBright else Color(0.32f, 0.48f, 0.66f, 1f),
-                highlightAlpha = 0.08f,
-                lipOffset = 4f
-            )
-            val cx = x + 30f
-            val cy = y + cellH * 0.5f + 2f
-            if (target.found) {
-                shapes.color = greenBright
-                shapes.circle(cx, cy, 15f, 20)
-                shapes.color = Color.WHITE
-                drawCheckmark(cx, cy - 1f, 8f, 4f)
-            } else {
-                shapes.color = Color(0.24f, 0.36f, 0.52f, 1f)
-                shapes.circle(cx, cy, 13f, 20)
-                shapes.color = Color(0.12f, 0.20f, 0.32f, 1f)
-                shapes.circle(cx, cy, 8f, 20)
-            }
-        }
-        shapes.end()
-
-        batch.begin()
-        val labelsEn = listOf("Lamp", "Balloons", "Ferris star", "Castle", "Popcorn", "Carousel horse", "Duck", "Bench", "Ball", "Fire hydrant")
-        val labelsAr = listOf("المصباح", "البالونات", "نجمة العجلة", "القلعة", "الفشار", "حصان الملاهي", "البطة", "المقعد", "الكرة", "صنبور الحريق")
-        font.data.setScale(1.85f)
-        targets.forEachIndexed { index, target ->
-            val col = index % cols
-            val row = index / cols
-            val x = startX + col * 380f
-            val y = startY + row * 66f
-            font.color = if (target.found) Color(0.55f, 1f, 0.72f, 1f) else Color.WHITE
-            val label = if (isArabic) labelsAr[index] else labelsEn[index]
-            font.draw(batch, label, x + 58f, y + 40f)
-        }
         batch.end()
     }
 
@@ -842,7 +1041,6 @@ class FindItGame(
                 lipOffset = 5f * scale
             )
             if (!p.isPenalty) {
-                // Cute mini floating star beside +100 popup
                 drawCartoonStar(
                     cx = p.x + shakeX - w * 0.5f + 2f,
                     cy = floatY + h * 0.38f,
@@ -897,7 +1095,6 @@ class FindItGame(
                     glossy = false
                 )
             } else {
-                // Tumbling cartoon confetti rectangle
                 shapes.color = fill
                 shapes.rect(pt.x - pt.size * 0.5f, pt.y - pt.size * 0.25f, pt.size * 0.5f, pt.size * 0.25f, pt.size, pt.size * 0.55f, 1f, 1f, pt.rotation)
             }
@@ -908,15 +1105,13 @@ class FindItGame(
     private fun renderCompletionSunburst() {
         val fadeIn = (celebrateTime / 0.4f).coerceIn(0f, 1f)
         shapes.begin(ShapeRenderer.ShapeType.Filled)
-        // Soft dim backdrop behind Android's cartoon completion card.
         shapes.color = Color(0.03f, 0.08f, 0.17f, 0.52f * fadeIn)
-        shapes.rect(0f, 0f, 1920f, 1080f)
+        shapes.rect(0f, 0f, hudW, hudH)
 
-        // Rotating golden cartoon sunburst rays centered behind the celebration card.
-        val cx = 960f
-        val cy = 545f
+        val cx = hudW * 0.5f
+        val cy = hudH * 0.52f
         val rayCount = 12
-        val rayLength = 760f
+        val rayLength = maxOf(hudW, hudH) * 0.6f
         val halfAngle = MathUtils.PI2 / (rayCount * 4f)
         val baseAngle = elapsedTime * 0.35f
         shapes.color = Color(1f, 0.85f, 0.25f, 0.16f * fadeIn)
@@ -936,7 +1131,7 @@ class FindItGame(
         val cy = rect.y + rect.height * 0.5f
         val w = rect.width * scale
         val h = rect.height * scale
-        drawCartoonPill(cx - w * 0.5f, cy - h * 0.5f, w, h, 28f * scale, fill, lip, outline, highlightAlpha = 0.16f)
+        drawCartoonPill(cx - w * 0.5f, cy - h * 0.5f, w, h, 26f * scale, fill, lip, outline, highlightAlpha = 0.16f)
     }
 
     private fun drawCartoonPill(
@@ -949,24 +1144,21 @@ class FindItGame(
         lip: Color,
         outline: Color,
         highlightAlpha: Float = 0.18f,
-        lipOffset: Float = 6f,
-        borderThickness: Float = 4f
+        lipOffset: Float = 5f,
+        borderThickness: Float = 3.5f
     ) {
         val radius = r.coerceAtMost(minOf(w, h) * 0.5f)
-        // Outer dark bottom lip (classic 3D comic button shadow)
         shapes.color = outline
         drawRoundedRect(x - borderThickness, y - lipOffset - borderThickness, w + borderThickness * 2f, h + borderThickness * 2f, radius + borderThickness)
         shapes.color = lip
         drawRoundedRect(x, y - lipOffset, w, h, radius)
-        // Main outline & body
         shapes.color = outline
         drawRoundedRect(x - borderThickness, y - borderThickness, w + borderThickness * 2f, h + borderThickness * 2f, radius + borderThickness)
         shapes.color = fill
         drawRoundedRect(x, y, w, h, radius)
-        // Glossy top cartoon highlight strip
         if (highlightAlpha > 0f) {
             shapes.color = Color(1f, 1f, 1f, highlightAlpha)
-            val pad = radius * 0.5f
+            val pad = radius * 0.45f
             drawRoundedRect(x + pad, y + h * 0.56f, (w - pad * 2f).coerceAtLeast(4f), h * 0.28f, h * 0.14f)
         }
     }
@@ -1039,14 +1231,14 @@ class FindItGame(
 
     private fun drawLightbulbIcon(cx: Float, cy: Float) {
         shapes.color = outlineDark
-        shapes.circle(cx, cy + 5f, 17f, 20)
-        shapes.rect(cx - 9f, cy - 17f, 18f, 11f)
+        shapes.circle(cx, cy + 5f, 15f, 20)
+        shapes.rect(cx - 8f, cy - 15f, 16f, 10f)
         shapes.color = Color(1f, 0.96f, 0.45f, 1f)
-        shapes.circle(cx, cy + 5f, 13f, 20)
+        shapes.circle(cx, cy + 5f, 11.5f, 20)
         shapes.color = Color.WHITE
-        shapes.circle(cx - 4f, cy + 9f, 4f, 10)
+        shapes.circle(cx - 3.5f, cy + 8.5f, 3.5f, 10)
         shapes.color = Color(0.75f, 0.80f, 0.88f, 1f)
-        shapes.rect(cx - 6f, cy - 14f, 12f, 7f)
+        shapes.rect(cx - 5f, cy - 12f, 10f, 6f)
     }
 
     private fun drawOutlinedText(
@@ -1084,12 +1276,18 @@ class FindItGame(
         Gdx.gl.glBlendFunc(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
     }
 
+    private fun disposeTargetIcons() {
+        targets.forEach { it.iconTexture?.dispose() }
+    }
+
     override fun resize(width: Int, height: Int) {
-        if (::viewport.isInitialized) viewport.update(width, height, true)
-        if (::hudViewport.isInitialized) hudViewport.update(width, height, true)
+        if (::hudCamera.isInitialized && ::camera.isInitialized && targets.isNotEmpty()) {
+            configureLayout(width, height, resetCamera = false)
+        }
     }
 
     override fun dispose() {
+        disposeTargetIcons()
         if (::scene.isInitialized) scene.dispose()
         if (::batch.isInitialized) batch.dispose()
         if (::shapes.isInitialized) shapes.dispose()
