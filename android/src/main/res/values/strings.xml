@@ -55,4 +55,11 @@
     <string name="orientation_landscape">Landscape (Horizontal)</string>
     <string name="orientation_portrait">Portrait (Vertical)</string>
     <string name="orientation_saved">Orientation saved! It applies whenever you open a stage.</string>
+    <string name="crash_report_title">Findo error report</string>
+    <string name="copy_full_report">Copy full report</string>
+    <string name="close">Close</string>
+    <string name="crash_report_empty">The error report is empty.</string>
+    <string name="crash_report_read_error">Unable to read error report: %1$s</string>
+    <string name="crash_report_copied">Report copied successfully</string>
+    <string name="crash_report_copy_error">Could not copy report: %1$s</string>
 </resources>
