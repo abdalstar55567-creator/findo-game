@@ -170,13 +170,13 @@ class AdventureMapView(
             background = createMedallionDrawable(
                 fillColor = when {
                     isCurrent -> theme.nodeFill
-                    unlocked -> Color.rgb(74, 112, 132)
-                    else -> Color.rgb(48, 62, 84)
+                    unlocked -> Color.rgb(86, 174, 204)
+                    else -> Color.rgb(112, 126, 166)
                 },
                 lipColor = when {
                     isCurrent -> theme.nodeLip
-                    unlocked -> Color.rgb(42, 68, 82)
-                    else -> Color.rgb(26, 36, 52)
+                    unlocked -> Color.rgb(39, 112, 148)
+                    else -> Color.rgb(70, 78, 122)
                 },
                 strokeColor = if (isCurrent) Color.rgb(255, 240, 175) else Color.rgb(20, 30, 48)
             )
@@ -201,8 +201,8 @@ class AdventureMapView(
             setPadding(dp(9), dp(1), dp(9), dp(2))
             background = CartoonUi.cartoonBox(
                 context,
-                fillColor = if (isCurrent) Color.rgb(255, 112, 67) else Color.rgb(52, 68, 92),
-                lipColor = if (isCurrent) Color.rgb(176, 54, 20) else Color.rgb(28, 38, 54),
+                fillColor = if (isCurrent) Color.rgb(255, 126, 92) else Color.rgb(52, 68, 92),
+                lipColor = if (isCurrent) Color.rgb(204, 76, 55) else Color.rgb(28, 38, 54),
                 strokeColor = Color.rgb(20, 32, 52),
                 cornerDp = 10,
                 lipDp = 2,
@@ -225,8 +225,8 @@ class AdventureMapView(
             setPadding(dp(10), dp(3), dp(10), dp(5))
             background = CartoonUi.cartoonBox(
                 context,
-                fillColor = Color.argb(225, 16, 32, 58),
-                lipColor = Color.argb(225, 8, 18, 36),
+                fillColor = Color.argb(235, 34, 65, 104),
+                lipColor = Color.argb(235, 20, 43, 76),
                 strokeColor = if (isCurrent) Color.rgb(255, 206, 62) else Color.rgb(92, 112, 140),
                 cornerDp = 12,
                 lipDp = 2,
