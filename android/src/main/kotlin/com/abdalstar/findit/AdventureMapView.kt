@@ -5,6 +5,8 @@ import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
@@ -345,6 +347,9 @@ class AdventureMapView(
     ) : View(context) {
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        private val levelOneArtwork: Bitmap? by lazy {
+            runCatching { context.assets.open("amusement_park.png").use { BitmapFactory.decodeStream(it) } }.getOrNull()
+        }
         private val road = Path()
         private var animationPhase = 0f
         private val ambienceAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -394,22 +399,34 @@ class AdventureMapView(
                 canvas.save()
                 canvas.clipRect(0f, top, w, bottom)
                 // Use a full illustrated vector scene for each chapter instead of abstract shapes.
-                val artworkRes = when (chapter) {
-                    WorldChapter.LANDMARKS -> R.drawable.map_amusement_park
-                    WorldChapter.MOVIES -> R.drawable.map_pirate_ship
-                    WorldChapter.BOOKS -> R.drawable.map_market
-                    WorldChapter.CLASSIC_GAMES -> R.drawable.map_water_city
-                }
-                context.getDrawable(artworkRes)?.let { artwork ->
-                    // A tiny, slow camera drift and overscan create a layered 2.5D parallax feel.
-                    val drift = kotlin.math.sin(animationPhase * Math.PI * 2.0).toFloat() * dp(5)
-                    val save = canvas.save()
-                    canvas.translate(drift, 0f)
-                    canvas.scale(1.035f, 1.025f, w / 2f, (top + bottom) / 2f)
-                    artwork.alpha = 255
-                    artwork.setBounds(0, top.toInt(), w.toInt(), bottom.toInt())
-                    artwork.draw(canvas)
-                    canvas.restoreToCount(save)
+                if (chapter == WorldChapter.LANDMARKS) {
+                    levelOneArtwork?.let { bitmap ->
+                        val drift = kotlin.math.sin(animationPhase * Math.PI * 2.0).toFloat() * dp(5)
+                        val save = canvas.save()
+                        canvas.translate(drift, 0f)
+                        canvas.scale(1.035f, 1.025f, w / 2f, (top + bottom) / 2f)
+                        paint.alpha = 255
+                        paint.isFilterBitmap = true
+                        canvas.drawBitmap(bitmap, null, android.graphics.Rect(0, top.toInt(), w.toInt(), bottom.toInt()), paint)
+                        canvas.restoreToCount(save)
+                    }
+                } else {
+                    val artworkRes = when (chapter) {
+                        WorldChapter.MOVIES -> R.drawable.map_pirate_ship
+                        WorldChapter.BOOKS -> R.drawable.map_market
+                        WorldChapter.CLASSIC_GAMES -> R.drawable.map_water_city
+                        else -> R.drawable.map_amusement_park
+                    }
+                    context.getDrawable(artworkRes)?.let { artwork ->
+                        val drift = kotlin.math.sin(animationPhase * Math.PI * 2.0).toFloat() * dp(5)
+                        val save = canvas.save()
+                        canvas.translate(drift, 0f)
+                        canvas.scale(1.035f, 1.025f, w / 2f, (top + bottom) / 2f)
+                        artwork.alpha = 255
+                        artwork.setBounds(0, top.toInt(), w.toInt(), bottom.toInt())
+                        artwork.draw(canvas)
+                        canvas.restoreToCount(save)
+                    }
                 }
                 drawAmbientMotion(canvas, w, top, bottom, chapter)
                 drawChapterLabel(canvas, w, top, chapter)
