@@ -26,11 +26,13 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OrientationControl.apply(this)
         renderLevelScreen()
     }
 
     override fun onResume() {
         super.onResume()
+        OrientationControl.apply(this)
         renderLevelScreen()
         showPreviousCrashIfAny()
     }
@@ -60,7 +62,7 @@ class MainActivity : Activity() {
 
     private fun showSettingsDialog() {
         val prefs = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
-        val current = prefs.getString(KEY_PLAY_ORIENTATION, ORIENTATION_LANDSCAPE)
+        val current = OrientationControl.current(this)
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(22), dp(14), dp(22), dp(6))
@@ -111,6 +113,7 @@ class MainActivity : Activity() {
                     ORIENTATION_LANDSCAPE
                 }
                 prefs.edit().putString(KEY_PLAY_ORIENTATION, chosen).apply()
+                OrientationControl.apply(this)
                 if (chosen != current) {
                     Toast.makeText(this, R.string.orientation_saved, Toast.LENGTH_SHORT).show()
                 }
@@ -223,8 +226,11 @@ class MainActivity : Activity() {
             )
             setOnClickListener { showSettingsDialog() }
         }
+        brand.gravity = Gravity.CENTER_VERTICAL or (if (rtl) Gravity.RIGHT else Gravity.LEFT)
         header.addView(brand, LinearLayout.LayoutParams(0, dp(44), 1f))
         header.addView(settings, LinearLayout.LayoutParams(dp(44), dp(44)))
+        header.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        header.setPadding(0, 0, dp(52), 0)
         root.addView(header)
 
         // Cartoon totals pills (stars & score)
@@ -338,6 +344,12 @@ class MainActivity : Activity() {
 
         root.addView(mapScroll, LinearLayout.LayoutParams(-1, 0, 1f))
         setContentView(root)
+        addContentView(
+            OrientationControl.createButton(this),
+            android.widget.FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.RIGHT).apply {
+                setMargins(0, dp(14), dp(6), 0)
+            }
+        )
     }
 
     private fun dp(value: Int): Int = CartoonUi.dp(this, value)

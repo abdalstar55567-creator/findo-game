@@ -62,4 +62,5 @@
     <string name="crash_report_read_error">تعذرت قراءة تقرير الخطأ: %1$s</string>
     <string name="crash_report_copied">تم نسخ التقرير بنجاح</string>
     <string name="crash_report_copy_error">تعذر نسخ التقرير: %1$s</string>
+    <string name="rotate_screen">تدوير الشاشة</string>
 </resources>

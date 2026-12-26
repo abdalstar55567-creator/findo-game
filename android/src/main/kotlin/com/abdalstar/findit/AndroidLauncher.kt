@@ -2,7 +2,7 @@ package com.abdalstar.findit
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.content.pm.ActivityInfo
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
@@ -26,16 +26,21 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
 
     private lateinit var game: FindItGame
     private var completionOverlay: View? = null
+    private var rotateButton: View? = null
+    private var shownResult: Pair<ScoreBreakdown, Boolean>? = null
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        // Rebuild the results card so it fits the new width. Game progress is untouched.
+        val result = shownResult ?: return
+        window.decorView.post {
+            if (completionOverlay != null) showCompletionOverlay(result.first, result.second)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val prefs = getSharedPreferences(MainActivity.PREFS_NAME, Context.MODE_PRIVATE)
-        val orientation = prefs.getString(MainActivity.KEY_PLAY_ORIENTATION, MainActivity.ORIENTATION_LANDSCAPE)
-        requestedOrientation = if (orientation == MainActivity.ORIENTATION_PORTRAIT) {
-            ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-        } else {
-            ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        }
+        OrientationControl.apply(this)
         installCrashLogger()
         try {
             // Preserve any earlier report until the user copies it from MainActivity.
@@ -46,6 +51,14 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
             }
             game = FindItGame(levelId, this)
             initialize(game, config)
+            rotateButton = OrientationControl.createButton(this)
+            val size = CartoonUi.dp(this, 44)
+            addContentView(
+                rotateButton,
+                FrameLayout.LayoutParams(size, size, Gravity.TOP or Gravity.RIGHT).apply {
+                    setMargins(0, CartoonUi.dp(this@AndroidLauncher, 6), CartoonUi.dp(this@AndroidLauncher, 6), 0)
+                }
+            )
         } catch (error: Throwable) {
             writeCrashLog(error)
             throw error
@@ -98,6 +111,7 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
 
     private fun showCompletionOverlay(breakdown: ScoreBreakdown, showNewRecordBadge: Boolean) {
         dismissCompletionOverlay()
+        shownResult = breakdown to showNewRecordBadge
 
         val rtl = resources.configuration.layoutDirection == View.LAYOUT_DIRECTION_RTL
         val dp = { v: Int -> CartoonUi.dp(this, v) }
@@ -376,6 +390,7 @@ class AndroidLauncher : AndroidApplication(), GameEventListener {
 
         addContentView(backdrop, ViewGroup.LayoutParams(-1, -1))
         completionOverlay = backdrop
+        rotateButton?.bringToFront()
 
         // Animate card bounce-in, staggered stars pop, and score count-up!
         cardStack.scaleX = 0.7f

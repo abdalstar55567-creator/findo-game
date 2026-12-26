@@ -4,12 +4,15 @@ import android.animation.ObjectAnimator
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.RectF
 import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
@@ -346,6 +349,15 @@ class AdventureMapView(
 
         private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         private val road = Path()
+        private val artRect = RectF()
+        private val artPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        private val chapterArt: Map<WorldChapter, Bitmap?> = mapOf(
+            // Chapter 1 reuses the painted scene of stage 1.
+            WorldChapter.LANDMARKS to context.assets.open("amusement_park.png").use { BitmapFactory.decodeStream(it) },
+            WorldChapter.MOVIES to BitmapFactory.decodeResource(resources, R.drawable.map_movies),
+            WorldChapter.BOOKS to BitmapFactory.decodeResource(resources, R.drawable.map_books),
+            WorldChapter.CLASSIC_GAMES to BitmapFactory.decodeResource(resources, R.drawable.map_games)
+        )
         private var animationPhase = 0f
         private val ambienceAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = 9_000L
@@ -393,23 +405,15 @@ class AdventureMapView(
 
                 canvas.save()
                 canvas.clipRect(0f, top, w, bottom)
-                // Use a full illustrated vector scene for each chapter instead of abstract shapes.
-                val artworkRes = when (chapter) {
-                    WorldChapter.LANDMARKS -> R.drawable.map_amusement_park
-                    WorldChapter.MOVIES -> R.drawable.map_pirate_ship
-                    WorldChapter.BOOKS -> R.drawable.map_market
-                    WorldChapter.CLASSIC_GAMES -> R.drawable.map_water_city
-                }
-                context.getDrawable(artworkRes)?.let { artwork ->
-                    // A tiny, slow camera drift and overscan create a layered 2.5D parallax feel.
+                chapterArt[chapter]?.let { art ->
+                    // Center-crop (never stretch), with a slow drift for depth.
+                    val scale = maxOf(w / art.width, (bottom - top) / art.height) * 1.035f
                     val drift = kotlin.math.sin(animationPhase * Math.PI * 2.0).toFloat() * dp(5)
-                    val save = canvas.save()
-                    canvas.translate(drift, 0f)
-                    canvas.scale(1.035f, 1.025f, w / 2f, (top + bottom) / 2f)
-                    artwork.alpha = 255
-                    artwork.setBounds(0, top.toInt(), w.toInt(), bottom.toInt())
-                    artwork.draw(canvas)
-                    canvas.restoreToCount(save)
+                    val left = (w - art.width * scale) / 2f + drift
+                    val artTop = (top + bottom - art.height * scale) / 2f
+                    artRect.set(left, artTop, left + art.width * scale, artTop + art.height * scale)
+                    paint.alpha = 255
+                    canvas.drawBitmap(art, null, artRect, artPaint)
                 }
                 drawAmbientMotion(canvas, w, top, bottom, chapter)
                 drawChapterLabel(canvas, w, top, chapter)
@@ -432,8 +436,6 @@ class AdventureMapView(
         private fun drawAmbientMotion(canvas: Canvas, w: Float, top: Float, bottom: Float, chapter: WorldChapter) {
             val height = bottom - top
             val phase = animationPhase
-            val drift = (phase * w * 0.22f) % (w + dp(70))
-            val waveY = top + height * 0.70f
 
             paint.style = Paint.Style.FILL
             paint.shader = LinearGradient(
@@ -444,38 +446,6 @@ class AdventureMapView(
             )
             canvas.drawRect(0f, top, w, bottom, paint)
             paint.shader = null
-
-            when (chapter) {
-                WorldChapter.LANDMARKS, WorldChapter.MOVIES -> {
-                    for (i in 0..2) {
-                        val baseX = i * w * 0.43f + drift * (if (i % 2 == 0) 1f else -0.72f)
-                        val x = ((baseX % (w + dp(90))) + (w + dp(90))) % (w + dp(90)) - dp(45)
-                        val y = top + height * (0.16f + i * 0.19f)
-                        paint.color = Color.argb(72, 255, 255, 255)
-                        canvas.drawOval(x, y, x + dp(48), y + dp(16), paint)
-                        canvas.drawCircle(x + dp(15), y, dp(12).toFloat(), paint)
-                        canvas.drawCircle(x + dp(30), y - dp(4), dp(15).toFloat(), paint)
-                    }
-                }
-                WorldChapter.BOOKS -> {
-                    for (i in 0..10) {
-                        val x = w * ((i * 0.137f + phase * 0.11f) % 1f)
-                        val y = top + height * ((i * 0.173f - phase * 0.34f + 1f) % 1f)
-                        val alpha = (85 + 65 * kotlin.math.sin((phase * 6.28f + i).toDouble()).toFloat()).toInt().coerceIn(25, 150)
-                        paint.color = Color.argb(alpha, 255, 232, 142)
-                        canvas.drawCircle(x, y, dp(if (i % 3 == 0) 3 else 2).toFloat(), paint)
-                    }
-                }
-                WorldChapter.CLASSIC_GAMES -> {
-                    for (i in 0..8) {
-                        val x = w * (0.08f + (i % 3) * 0.40f)
-                        val y = top + height * (0.16f + (i / 3) * 0.28f)
-                        val pulse = (0.5 + 0.5 * kotlin.math.sin(phase * Math.PI * 2.0 + i)).toFloat()
-                        paint.color = Color.argb((35 + pulse * 75).toInt(), 110, 245, 235)
-                        canvas.drawRoundRect(x, y, x + dp(8), y + dp(8), dp(3).toFloat(), dp(3).toFloat(), paint)
-                    }
-                }
-            }
 
             for (i in 0..5) {
                 val x = w * ((i * 0.197f + phase * (0.16f + (i % 2) * 0.05f)) % 1f)
@@ -488,24 +458,6 @@ class AdventureMapView(
                     canvas.drawLine(x - dp(4), y, x + dp(4), y, paint)
                     canvas.drawLine(x, y - dp(4), x, y + dp(4), paint)
                 }
-            }
-
-            if (chapter == WorldChapter.MOVIES || chapter == WorldChapter.CLASSIC_GAMES) {
-                paint.style = Paint.Style.STROKE
-                paint.strokeWidth = dp(2).toFloat()
-                paint.color = Color.argb(65, 220, 250, 255)
-                val wave = Path()
-                for (line in 0..2) {
-                    wave.reset()
-                    for (step in 0..12) {
-                        val x = w * step / 12f
-                        val y = waveY + line * dp(12) +
-                            kotlin.math.sin((step * 0.72 + phase * Math.PI * 2.0 + line).toDouble()).toFloat() * dp(5)
-                        if (step == 0) wave.moveTo(x, y) else wave.lineTo(x, y)
-                    }
-                    canvas.drawPath(wave, paint)
-                }
-                paint.style = Paint.Style.FILL
             }
         }
 
@@ -530,122 +482,6 @@ class AdventureMapView(
                 paint
             )
             paint.textAlign = Paint.Align.LEFT
-        }
-
-        private fun drawLandmarks(canvas: Canvas, w: Float, top: Float, bottom: Float, theme: ChapterTheme) {
-            val height = bottom - top
-            paint.color = theme.hill
-            canvas.drawOval(-w * 0.20f, top + height * 0.60f, w * 0.70f, bottom + height * 0.18f, paint)
-            canvas.drawOval(w * 0.35f, top + height * 0.42f, w * 1.18f, bottom + height * 0.08f, paint)
-            paint.color = theme.accent
-            listOf(0.16f to 0.18f, 0.78f to 0.12f, 0.84f to 0.54f).forEach { (xf, yf) ->
-                val cx = w * xf
-                val cy = top + height * yf
-                val r = dp(17).toFloat()
-                canvas.drawCircle(cx, cy, r, paint)
-                canvas.drawCircle(cx - r * 0.8f, cy + r * 0.2f, r * 0.7f, paint)
-                canvas.drawCircle(cx + r * 0.8f, cy + r * 0.2f, r * 0.7f, paint)
-            }
-            // Distant mountain silhouettes.
-            paint.color = Color.argb(65, 22, 100, 92)
-            val mountain = Path().apply {
-                moveTo(0f, top + height * 0.68f)
-                lineTo(w * 0.22f, top + height * 0.32f)
-                lineTo(w * 0.43f, top + height * 0.68f)
-                lineTo(w * 0.66f, top + height * 0.38f)
-                lineTo(w, top + height * 0.72f)
-                close()
-            }
-            canvas.drawPath(mountain, paint)
-        }
-
-        private fun drawMovies(canvas: Canvas, w: Float, top: Float, bottom: Float, theme: ChapterTheme) {
-            val height = bottom - top
-            paint.color = theme.hill
-            canvas.drawOval(-w * 0.2f, top + height * 0.62f, w * 0.65f, bottom + height * 0.1f, paint)
-            canvas.drawOval(w * 0.48f, top + height * 0.18f, w * 1.2f, top + height * 0.9f, paint)
-            // Oversized translucent film reels.
-            listOf(0.16f to 0.24f, 0.83f to 0.68f).forEach { (xf, yf) ->
-                val cx = w * xf
-                val cy = top + height * yf
-                paint.color = Color.argb(90, 255, 214, 92)
-                canvas.drawCircle(cx, cy, dp(34).toFloat(), paint)
-                paint.color = Color.argb(115, 40, 20, 82)
-                canvas.drawCircle(cx, cy, dp(22).toFloat(), paint)
-                repeat(5) { index ->
-                    val angle = Math.toRadians(index * 72.0)
-                    canvas.drawCircle(
-                        cx + kotlin.math.cos(angle).toFloat() * dp(22),
-                        cy + kotlin.math.sin(angle).toFloat() * dp(22),
-                        dp(5).toFloat(), paint
-                    )
-                }
-            }
-            // Film-strip perforations.
-            paint.color = theme.accent
-            for (i in 0..7) {
-                val x = w * (0.08f + i * 0.12f)
-                canvas.drawRoundRect(x, top + height * 0.88f, x + dp(10), top + height * 0.92f, dp(3).toFloat(), dp(3).toFloat(), paint)
-            }
-        }
-
-        private fun drawBooks(canvas: Canvas, w: Float, top: Float, bottom: Float, theme: ChapterTheme) {
-            val height = bottom - top
-            paint.color = theme.hill
-            canvas.drawOval(-w * 0.18f, top + height * 0.64f, w * 0.75f, bottom + height * 0.12f, paint)
-            // Stylized library shelves and colorful book spines.
-            val shelfY = floatArrayOf(0.25f, 0.72f)
-            shelfY.forEachIndexed { row, yf ->
-                val y = top + height * yf
-                paint.color = Color.argb(80, 30, 34, 22)
-                canvas.drawRect(w * 0.06f, y + dp(34), w * 0.94f, y + dp(43), paint)
-                for (i in 0..7) {
-                    val x = w * (0.10f + i * 0.105f)
-                    val bookTop = y + dp((i % 3) * 5)
-                    paint.color = intArrayOf(
-                        Color.argb(145, 242, 180, 80),
-                        Color.argb(145, 120, 210, 160),
-                        Color.argb(145, 180, 150, 238),
-                        Color.argb(145, 235, 120, 120)
-                    )[i % 4]
-                    canvas.drawRoundRect(x, bookTop, x + dp(15), y + dp(33), dp(3).toFloat(), dp(3).toFloat(), paint)
-                }
-            }
-            paint.color = theme.accent
-            repeat(9) { i ->
-                val x = w * (0.12f + (i % 3) * 0.37f)
-                val y = top + height * (0.10f + (i / 3) * 0.35f)
-                canvas.drawCircle(x, y, dp(3).toFloat(), paint)
-            }
-        }
-
-        private fun drawClassicGames(canvas: Canvas, w: Float, top: Float, bottom: Float, theme: ChapterTheme) {
-            val height = bottom - top
-            paint.color = theme.hill
-            canvas.drawOval(-w * 0.2f, top + height * 0.60f, w * 0.7f, bottom + height * 0.12f, paint)
-            // Pixel blocks and neon arcade-grid motifs.
-            for (row in 0..7) {
-                for (col in 0..5) {
-                    if ((row + col) % 2 == 0) {
-                        val x = w * (0.08f + col * 0.16f)
-                        val y = top + height * (0.08f + row * 0.105f)
-                        paint.color = if ((row + col) % 4 == 0) {
-                            Color.argb(95, 255, 224, 92)
-                        } else {
-                            Color.argb(75, 95, 240, 220)
-                        }
-                        canvas.drawRoundRect(
-                            x, y, x + dp(13), y + dp(13),
-                            dp(2).toFloat(), dp(2).toFloat(), paint
-                        )
-                    }
-                }
-            }
-            paint.color = theme.accent
-            for (i in 0..4) {
-                val x = w * (0.12f + i * 0.19f)
-                canvas.drawRect(x, top + height * 0.86f, x + dp(5), top + height * 0.91f, paint)
-            }
         }
 
         private fun drawContinuousRoad(canvas: Canvas, w: Float, h: Float) {

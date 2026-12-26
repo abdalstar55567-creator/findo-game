@@ -247,8 +247,8 @@ class FindItGame(
             starsPillRect.set(254f, 1808f, 182f, 76f)
             foundPillRect.set(448f, 1808f, 154f, 76f)
             mistakePillRect.set(16f, 1718f, 136f, 66f)
-            hintBtnRect.set(622f, 1808f, 250f, 76f)
-            exitBtnRect.set(884f, 1808f, 180f, 76f)
+            hintBtnRect.set(622f, 1718f, 250f, 76f)
+            exitBtnRect.set(884f, 1718f, 180f, 76f)
         } else {
             hudW = 1920f
             hudH = 1080f
@@ -259,8 +259,8 @@ class FindItGame(
             starsPillRect.set(324f, 990f, 218f, 70f)
             foundPillRect.set(558f, 990f, 176f, 70f)
             mistakePillRect.set(750f, 990f, 132f, 70f)
-            hintBtnRect.set(1446f, 990f, 250f, 70f)
-            exitBtnRect.set(1712f, 990f, 186f, 70f)
+            hintBtnRect.set(1296f, 990f, 250f, 70f)
+            exitBtnRect.set(1562f, 990f, 186f, 70f)
         }
 
         hudViewport = FitViewport(hudW, hudH, hudCamera)

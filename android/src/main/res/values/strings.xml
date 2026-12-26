@@ -62,4 +62,5 @@
     <string name="crash_report_read_error">Unable to read error report: %1$s</string>
     <string name="crash_report_copied">Report copied successfully</string>
     <string name="crash_report_copy_error">Could not copy report: %1$s</string>
+    <string name="rotate_screen">Rotate screen</string>
 </resources>
